@@ -1,6 +1,7 @@
 import Linkify from 'linkify-react'
 import Markdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
+import remarkBreaks from 'remark-breaks'
 
 import { ItemImage } from '@/components/items/item-image'
 
@@ -46,7 +47,7 @@ const components: Components = {
 
 export default function MarkdownRenderer({ content }: Props) {
 	return (
-		<Markdown components={components} rehypePlugins={[rehypeSanitize]}>
+		<Markdown components={components} remarkPlugins={[remarkBreaks]} rehypePlugins={[rehypeSanitize]}>
 			{content}
 		</Markdown>
 	)

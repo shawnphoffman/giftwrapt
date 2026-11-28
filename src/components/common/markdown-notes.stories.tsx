@@ -59,6 +59,21 @@ export const WithList: Story = {
 	},
 }
 
+// A single Enter is a line break, the way it looks in the textarea. Without
+// remark-breaks, "Size: Large" and "Styles:" would run together on one line.
+export const SingleLineBreaks: Story = {
+	args: {
+		content: `**Size**: Large\n**Styles**:\n- Monstera\n- Mushroom\n- Sand (in that order)`,
+	},
+	play: async ({ canvasElement }) => {
+		await waitForRenderer(canvasElement)
+		const p = canvasElement.querySelector('.prose p')
+		await expect(p).not.toBeNull()
+		await expect(p!.querySelectorAll('br')).toHaveLength(1)
+		await expect(canvasElement.querySelectorAll('.prose li')).toHaveLength(3)
+	},
+}
+
 export const Autolinks: Story = {
 	args: {
 		content: `Bare URLs become clickable: https://example.com and http://docs.example.org/path?q=1.\n\nMarkdown links still work: [explicit label](https://example.com).`,
