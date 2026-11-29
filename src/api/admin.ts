@@ -475,7 +475,7 @@ export const removeRelationLabelForUserAsAdmin = createServerFn({ method: 'POST'
 export const getUserRelationshipsAsAdmin = createServerFn({ method: 'GET' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
 	.inputValidator((data: { userId: string }) => data)
-	.handler(({ data }): Promise<Array<RelationshipRow>> => getUsersWithRelationshipsImpl(data.userId))
+	.handler(({ data }): Promise<Array<RelationshipRow>> => getUsersWithRelationshipsImpl(data.userId, db, { includeBanned: true }))
 
 export const upsertUserRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
@@ -495,7 +495,7 @@ export const upsertUserRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 export const getOwnerRelationshipsForUserAsAdmin = createServerFn({ method: 'GET' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
 	.inputValidator((data: { userId: string }) => data)
-	.handler(({ data }): Promise<Array<RelationshipRow>> => getOwnersWithRelationshipsForMeImpl(data.userId))
+	.handler(({ data }): Promise<Array<RelationshipRow>> => getOwnersWithRelationshipsForMeImpl(data.userId, db, { includeBanned: true }))
 
 export const upsertViewerRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])

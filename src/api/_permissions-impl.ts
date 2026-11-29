@@ -79,10 +79,18 @@ async function getCannotBeRestrictedSet(dbx: SchemaDatabase, currentUserId: stri
 	return out
 }
 
-export async function getUsersWithRelationshipsImpl(currentUserId: string, dbx: SchemaDatabase = db): Promise<Array<RelationshipRow>> {
+// The admin Edit User dialog passes `includeBanned` so an admin can still see
+// and change permissions toward a banned person; the settings page never does.
+type PeopleListOptions = { includeBanned?: boolean }
+
+export async function getUsersWithRelationshipsImpl(
+	currentUserId: string,
+	dbx: SchemaDatabase = db,
+	opts: PeopleListOptions = {}
+): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		dbx.query.users.findMany({
-			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.includeBanned ? undefined : notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		dbx.query.userRelationships.findMany({
@@ -114,11 +122,12 @@ export async function getUsersWithRelationshipsImpl(currentUserId: string, dbx: 
 
 export async function getOwnersWithRelationshipsForMeImpl(
 	currentUserId: string,
-	dbx: SchemaDatabase = db
+	dbx: SchemaDatabase = db,
+	opts: PeopleListOptions = {}
 ): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		dbx.query.users.findMany({
-			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.includeBanned ? undefined : notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		dbx.query.userRelationships.findMany({

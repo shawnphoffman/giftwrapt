@@ -74,6 +74,21 @@ describe('banned accounts: feeds and pickers', () => {
 		})
 	})
 
+	it('still lists a banned person in both permissions lists for the admin dialog', async () => {
+		await withRollback(async tx => {
+			const viewer = await makeUser(tx)
+			const banned = await makeUser(tx, { banned: true })
+			const opts = { includeBanned: true }
+
+			for (const rows of [
+				await getUsersWithRelationshipsImpl(viewer.id, tx, opts),
+				await getOwnersWithRelationshipsForMeImpl(viewer.id, tx, opts),
+			]) {
+				expect(rows.map(r => r.id)).toContain(banned.id)
+			}
+		})
+	})
+
 	it('leaves a banned person out of the editor picker and refuses to add them', async () => {
 		await withRollback(async tx => {
 			const owner = await makeUser(tx)
