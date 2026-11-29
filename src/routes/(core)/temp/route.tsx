@@ -20,7 +20,7 @@ function TempRoutes() {
 				{/* HEADING */}
 				<PageHeading title={m.admin_temp_title()} icon={FlaskConical} color="amber" titleClassName="text-amber-500" />
 				{/* CONTENT */}
-				<div className="mx-auto grid w-full max-w-8xl items-start gap-6 md:grid-cols-[11.25rem_1fr] lg:grid-cols-[10.3125rem_1fr]">
+				<div className="mx-auto grid w-full items-start gap-6 md:grid-cols-[11.25rem_1fr] lg:grid-cols-[10.3125rem_1fr]">
 					<nav className="grid gap-1">
 						<TempLinks />
 					</nav>

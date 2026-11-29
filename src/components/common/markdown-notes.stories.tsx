@@ -35,7 +35,7 @@ async function waitForRenderer(canvasElement: HTMLElement) {
 	// can take longer than that to arrive.
 	await waitFor(
 		() => {
-			const root = canvasElement.querySelector('.prose')
+			const root = canvasElement.querySelector('[data-slot="markdown-notes"]')
 			expect(root).not.toBeNull()
 			expect(root!.querySelector(':scope > .whitespace-pre-wrap')).toBeNull()
 		},
@@ -67,10 +67,10 @@ export const SingleLineBreaks: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		await waitForRenderer(canvasElement)
-		const p = canvasElement.querySelector('.prose p')
+		const p = canvasElement.querySelector('[data-slot="markdown-notes"] p')
 		await expect(p).not.toBeNull()
 		await expect(p!.querySelectorAll('br')).toHaveLength(1)
-		await expect(canvasElement.querySelectorAll('.prose li')).toHaveLength(3)
+		await expect(canvasElement.querySelectorAll('[data-slot="markdown-notes"] li')).toHaveLength(3)
 	},
 }
 

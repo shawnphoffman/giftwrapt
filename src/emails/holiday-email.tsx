@@ -17,7 +17,7 @@ export default function ChristmasEmail({ locale = 'en', appTitle = 'GiftWrapt' }
 			<Head />
 			<Preview>{m.emails_holidays_preview({}, o)}</Preview>
 			<Tailwind>
-				<Body className="px-2 mx-auto my-auto font-sans bg-black dark`">
+				<Body className="px-2 mx-auto my-auto font-sans bg-black">
 					<Container className="mx-auto my-[40px] max-w-[465px] rounded border bg-white border-[#eaeaea] border-solid p-[20px]">
 						<Section className="mt-[32px]">
 							<Img src={`${baseUrl}/images/email/xmas-icon.webp`} width="80" height="80" alt={appTitle} className="mx-auto my-0" />

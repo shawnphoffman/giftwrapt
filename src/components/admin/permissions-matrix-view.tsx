@@ -193,7 +193,7 @@ export function PermissionsMatrixView({ data }: { data: PermissionsMatrixData })
 											relationLabelsByUserPair: indices.relationLabelsByUserPair,
 										})
 										return (
-											<td key={owner.id} className="p-0 border-b border-l/30">
+											<td key={owner.id} className="p-0 border-b">
 												<TapTooltip>
 													<TapTooltipTrigger asChild>
 														<div
@@ -230,7 +230,7 @@ export function PermissionsMatrixView({ data }: { data: PermissionsMatrixData })
 											relationLabelsByDependentPair: indices.relationLabelsByDependentPair,
 										})
 										return (
-											<td key={`dep-${dep.id}`} className="p-0 border-b border-l/30">
+											<td key={`dep-${dep.id}`} className="p-0 border-b">
 												<TapTooltip>
 													<TapTooltipTrigger asChild>
 														<div
