@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
+import { fetchSignOutRedirect } from '@/api/sign-out'
 import { SignOutPageContent } from '@/components/auth/sign-out-page'
 import { signOut } from '@/lib/auth-client'
 import { errorText, UserFacingError } from '@/lib/i18n/errors'
@@ -40,11 +41,28 @@ function SignOut() {
 				await router.invalidate()
 			}
 			try {
-				await Promise.race([
-					signOut(),
-					new Promise((_, reject) => setTimeout(() => reject(new UserFacingError(m.auth_sign_out_timed_out())), SIGN_OUT_TIMEOUT_MS)),
+				// Ask where to go next while the session still exists: for an
+				// OIDC account with a logout URL set, that is the identity
+				// provider's logout, so its session ends too (issue 117). A
+				// failure here only costs that step, never the sign-out.
+				const signOutAndFindRedirect = async (): Promise<string | null> => {
+					const idpLogoutUrl = await fetchSignOutRedirect()
+						.then(r => r.idpLogoutUrl)
+						.catch(() => null)
+					await signOut()
+					return idpLogoutUrl
+				}
+				const idpLogoutUrl = await Promise.race([
+					signOutAndFindRedirect(),
+					new Promise<never>((_, reject) =>
+						setTimeout(() => reject(new UserFacingError(m.auth_sign_out_timed_out())), SIGN_OUT_TIMEOUT_MS)
+					),
 				])
 				await purgeCaches()
+				if (idpLogoutUrl) {
+					window.location.assign(idpLogoutUrl)
+					return
+				}
 				navigate({ to: '/sign-in' })
 			} catch (err) {
 				await purgeCaches()
