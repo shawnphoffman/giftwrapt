@@ -80,6 +80,8 @@
 	"admin_scraping_scrapfly_asp_hint": "Sends asp=true. Gets through most bot protection, but costs more credits per call.",
 	"admin_scraping_scrapfly_render_js_label": "Render JavaScript",
 	"admin_scraping_scrapfly_render_js_hint": "Sends render_js=true to render the page in a headless browser. Slower, and uses significantly more credits per call.",
+	"admin_scraping_scrapfly_country_label": "Proxy Country",
+	"admin_scraping_scrapfly_country_hint": "Two-letter country code, sent as country=us. Stores show the page for the country the request comes from, so set this to the country you shop in: otherwise Amazon can show no price, or a price in another currency. Leave empty to let ScrapFly pick.",
 	"admin_scraping_ai_note": "Uses the default AI model configured under {#code}/admin/ai{/code}. It reads the page an earlier tier already fetched, or fetches it itself when there is none, then makes one model call, so every scrape costs money. Works best in a higher tier, as a fallback when cheaper providers come up short.",
 	"admin_scraping_ai_web_fetch_label": "Web Fetch",
 	"admin_scraping_ai_web_fetch_hint": "When the page it has does not give what is still missing (or it has no page), the AI provider's own servers fetch the URL and the model reads that. Adds up to two model calls per scrape. Only works when the default AI provider is Anthropic; on any other provider this does nothing.",

@@ -8,7 +8,8 @@
 // Each entry of type `scrapfly` in `appSettings.scrapeProviders` becomes
 // its own provider in the orchestrator chain. Optional `asp` /
 // `render_js` query params trade credits for anti-bot bypass and
-// headless browser rendering.
+// headless browser rendering. Optional `country` pins the proxy location
+// so stores show the price for the country the deployment shops in.
 
 import type { ScrapflyEntry } from '@/lib/settings'
 
@@ -61,6 +62,8 @@ async function runScrapflyProvider(ctx: ScrapeContext, entry: ScrapflyEntry, pro
 	url.searchParams.set('url', ctx.url)
 	if (entry.asp) url.searchParams.set('asp', 'true')
 	if (entry.renderJs) url.searchParams.set('render_js', 'true')
+	const country = entry.country?.trim().toLowerCase()
+	if (country) url.searchParams.set('country', country)
 
 	let response: Response
 	try {

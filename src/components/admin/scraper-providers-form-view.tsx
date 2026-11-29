@@ -909,6 +909,28 @@ function ScrapflyFields({
 					onChange={value => setDraft(prev => ({ ...prev, renderJs: value }))}
 				/>
 			</div>
+			<div className="space-y-1">
+				<Label htmlFor={`scrapfly-country-${draft.id}`} className="text-base">
+					{m.admin_scraping_scrapfly_country_label()}
+				</Label>
+				<Input
+					id={`scrapfly-country-${draft.id}`}
+					className="w-24"
+					// eslint-disable-next-line i18next/no-literal-string -- example country code
+					placeholder="us"
+					value={draft.country ?? ''}
+					disabled={disabled}
+					maxLength={2}
+					onChange={e => {
+						const value = e.target.value
+							.replace(/[^a-z]/gi, '')
+							.slice(0, 2)
+							.toLowerCase()
+						setDraft(prev => ({ ...prev, country: value || undefined }))
+					}}
+				/>
+				<p className="text-xs text-muted-foreground mt-1">{m.admin_scraping_scrapfly_country_hint()}</p>
+			</div>
 		</>
 	)
 }
@@ -1236,7 +1258,13 @@ function isSameEntry(a: ScrapeProviderEntry, b: ScrapeProviderEntry): boolean {
 		case 'giftwrapt-scraper':
 			return b.type === 'giftwrapt-scraper' && a.endpoint === b.endpoint && a.token === b.token
 		case 'scrapfly':
-			return b.type === 'scrapfly' && a.apiKey === b.apiKey && a.asp === b.asp && a.renderJs === b.renderJs
+			return (
+				b.type === 'scrapfly' &&
+				a.apiKey === b.apiKey &&
+				a.asp === b.asp &&
+				a.renderJs === b.renderJs &&
+				(a.country ?? '') === (b.country ?? '')
+			)
 	}
 }
 

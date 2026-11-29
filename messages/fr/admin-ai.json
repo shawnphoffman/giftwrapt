@@ -80,6 +80,8 @@
 	"admin_scraping_scrapfly_asp_hint": "Envoie asp=true. Franchit la plupart des protections anti-bot, mais coûte plus de crédits par appel.",
 	"admin_scraping_scrapfly_render_js_label": "Exécuter le JavaScript",
 	"admin_scraping_scrapfly_render_js_hint": "Envoie render_js=true pour générer le rendu de la page dans un navigateur sans interface. Plus lent, et consomme nettement plus de crédits par appel.",
+	"admin_scraping_scrapfly_country_label": "Pays du proxy",
+	"admin_scraping_scrapfly_country_hint": "Code pays à deux lettres, envoyé sous la forme country=us. Les boutiques affichent la page du pays d’où vient la requête : indiquez le pays où vous achetez, sinon Amazon peut n’afficher aucun prix, ou un prix dans une autre devise. Laissez vide pour laisser ScrapFly choisir.",
 	"admin_scraping_ai_note": "Utilise le modèle d’IA par défaut configuré dans {#code}/admin/ai{/code}. Il lit la page déjà récupérée par un niveau précédent, ou la récupère lui-même s’il n’y en a pas, puis effectue un appel au modèle : chaque extraction a donc un coût. Donne les meilleurs résultats dans un niveau plus élevé, en solution de repli quand les fournisseurs moins coûteux ne suffisent pas.",
 	"admin_scraping_ai_web_fetch_label": "Récupération web",
 	"admin_scraping_ai_web_fetch_hint": "Quand la page dont il dispose ne fournit pas ce qui manque encore (ou qu’il n’a aucune page), les serveurs du fournisseur d’IA récupèrent eux-mêmes l’URL et le modèle lit ce contenu. Ajoute jusqu’à deux appels au modèle par extraction. Ne fonctionne que si le fournisseur d’IA par défaut est Anthropic ; avec tout autre fournisseur, cette option est sans effet.",

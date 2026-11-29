@@ -127,13 +127,17 @@ const giftwraptScraperEntrySchema = z.object({
 // the standard extractor runs. Toggles map to ScrapFly query params:
 // `asp` enables anti-scraping protection (recommended), `render_js`
 // enables a headless browser render. Note that both increase the credit
-// cost per call.
+// cost per call. `country` (ISO 3166-1 alpha-2, e.g. `us`) pins the proxy
+// location; without it ScrapFly picks one, and stores like Amazon then
+// serve that country's page: no price when the item doesn't ship there,
+// or a price in the local currency.
 const scrapflyEntrySchema = z.object({
 	...baseEntryFields,
 	type: z.literal('scrapfly'),
 	apiKey: z.string().max(500),
 	asp: z.boolean().default(true),
 	renderJs: z.boolean().default(false),
+	country: z.union([z.literal(''), z.string().regex(/^[a-zA-Z]{2}$/)]).optional(),
 })
 
 export const scrapeProviderEntrySchema = z.discriminatedUnion('type', [
