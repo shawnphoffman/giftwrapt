@@ -4,7 +4,8 @@
 // Guards the two properties the plan calls security blockers:
 //   1. authorize NEVER redirects straight to the client with a code; it
 //      always lands on the consent page (core forces `prompt=consent`).
-//   2. tokens carry the configured expiries and refresh works.
+//   2. tokens carry the configured expiries and refresh works, and a
+//      used refresh token is dead afterwards (the gateway retires it).
 // Plus PKCE hardening (S256 only) and the disabled-state 404s for the
 // plugin's routes.
 
@@ -295,6 +296,52 @@ describe('MCP OAuth flow', () => {
 		const second = (await res.json()) as TokenResponse
 		expect(second.access_token).toBeTruthy()
 		expect(second.access_token).not.toBe(first.access_token)
+	})
+
+	it('a refresh retires the used refresh token but leaves its access token to run out', async () => {
+		const first = await obtainTokens()
+		const res = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: clientId })
+		expect(res.status).toBe(200)
+		const second = (await res.json()) as TokenResponse
+
+		// Replaying the used token is refused; the new one keeps working.
+		const replay = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: clientId })
+		expect(replay.status).toBe(401)
+		expect(((await replay.json()) as { error: string }).error).toBe('invalid_grant')
+		const third = await token({ grant_type: 'refresh_token', refresh_token: second.refresh_token, client_id: clientId })
+		expect(third.status).toBe(200)
+
+		const old = await db.query.oauthAccessToken.findFirst({ where: (t, { eq: teq }) => teq(t.accessToken, first.access_token) })
+		expect(old!.refreshTokenExpiresAt!.getTime()).toBeLessThanOrEqual(Date.now())
+		expect(old!.accessTokenExpiresAt.getTime()).toBeGreaterThan(Date.now())
+		const session = await auth.api.getMcpSession({ headers: new Headers({ authorization: `Bearer ${first.access_token}` }) })
+		expect(session?.clientId).toBe(clientId)
+
+		// One chain, one active row: what the admin Connections list counts.
+		const rows = await db.select().from(oauthAccessToken).where(eq(oauthAccessToken.clientId, clientId))
+		expect(rows.filter(r => r.refreshTokenExpiresAt!.getTime() > Date.now())).toHaveLength(1)
+	})
+
+	it('a JSON-body refresh is retired the same way', async () => {
+		const first = await obtainTokens()
+		const res = await handleAuthRequest(
+			new Request(`${BASE}/api/auth/mcp/token`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: clientId }),
+			})
+		)
+		expect(res.status).toBe(200)
+		const replay = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: clientId })
+		expect(replay.status).toBe(401)
+	})
+
+	it('a refused refresh retires nothing', async () => {
+		const first = await obtainTokens()
+		const res = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: 'someone-else' })
+		expect(res.status).not.toBe(200)
+		const again = await token({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: clientId })
+		expect(again.status).toBe(200)
 	})
 
 	it('deny returns the client an access_denied error and no code', async () => {

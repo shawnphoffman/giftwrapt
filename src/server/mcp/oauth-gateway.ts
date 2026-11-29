@@ -50,15 +50,27 @@
 //    the row is swept again unless someone approves it. Disabling a
 //    client is how an admin refuses one; deleting only removes the row.
 //
+// 6. Refresh rotation. On a refresh grant the plugin inserts a new token
+//    row and leaves the old one alone, so the used refresh token kept
+//    working for the rest of its 30 days and every hourly refresh left
+//    another "active" row (one claude.ai connection had 117 by
+//    2026-11-29). OAuth 2.1 wants a used refresh token dead. After a
+//    refresh succeeds, the gateway ends the old row's refresh window. The
+//    old access token is left to run out on its own (an hour at most) so
+//    a tool call already in flight is not cut off, and the daily cleanup
+//    cron deletes the row. Two refreshes racing on the same token can
+//    both win, since the plugin checks before the gateway retires; the
+//    point is that a used token cannot be replayed afterwards.
+//
 // Covered by src/server/mcp/__tests__/oauth-flow.integration.test.ts and
 // disabled.integration.test.ts.
 
 import { randomUUID } from 'node:crypto'
 
-import { eq } from 'drizzle-orm'
+import { and, eq, gt } from 'drizzle-orm'
 
 import { db } from '@/db'
-import { oauthApplication } from '@/db/schema'
+import { oauthAccessToken, oauthApplication } from '@/db/schema'
 import { auth } from '@/lib/auth'
 import { createLogger } from '@/lib/logger'
 import { MCP_DEFAULT_SCOPE } from '@/lib/mcp-config'
@@ -69,6 +81,7 @@ const log = createLogger('mcp:oauth-gateway')
 
 const MCP_AUTH_PREFIX = '/api/auth/mcp/'
 const MCP_AUTHORIZE = '/api/auth/mcp/authorize'
+const MCP_TOKEN = '/api/auth/mcp/token'
 const MCP_CONSENT = '/api/auth/oauth2/consent'
 const MCP_WELL_KNOWN_PREFIX = '/api/auth/.well-known/'
 const LOGIN_PROMPT_COOKIE = 'oidc_login_prompt'
@@ -180,6 +193,39 @@ export async function restoreUnknownClient(params: URLSearchParams, headers: Hea
 	return 'restored'
 }
 
+/**
+ * For a token request: the refresh token it presents (null for any other
+ * grant), and the request rebuilt so better-auth can still read the body.
+ * The plugin takes form-encoded or JSON bodies.
+ */
+export async function readRefreshGrant(request: Request): Promise<{ refreshToken: string | null; request: Request }> {
+	const text = await request.text()
+	// From the URL, as in withoutLoginPromptCookie: the dev server's request
+	// is not an undici `Request`.
+	const rebuilt = new Request(request.url, { method: request.method, headers: new Headers(request.headers), body: text })
+	let fields: Record<string, unknown> = {}
+	if ((request.headers.get('content-type') ?? '').includes('application/json')) {
+		try {
+			const parsed: unknown = JSON.parse(text)
+			if (parsed && typeof parsed === 'object') fields = parsed as Record<string, unknown>
+		} catch {
+			// Malformed JSON: better-auth answers it; there is nothing to retire.
+		}
+	} else {
+		fields = Object.fromEntries(new URLSearchParams(text))
+	}
+	const refreshToken = fields.grant_type === 'refresh_token' && typeof fields.refresh_token === 'string' ? fields.refresh_token : null
+	return { refreshToken: refreshToken || null, request: rebuilt }
+}
+
+/** Ends the refresh window of a token that was just exchanged (point 6 above). */
+export async function retireRefreshedToken(refreshToken: string, now: Date = new Date()): Promise<void> {
+	await db
+		.update(oauthAccessToken)
+		.set({ refreshTokenExpiresAt: now })
+		.where(and(eq(oauthAccessToken.refreshToken, refreshToken), gt(oauthAccessToken.refreshTokenExpiresAt, now)))
+}
+
 export async function handleAuthRequest(incoming: Request): Promise<Response> {
 	let request = withoutLoginPromptCookie(incoming)
 	const url = new URL(request.url)
@@ -194,6 +240,20 @@ export async function handleAuthRequest(incoming: Request): Promise<Response> {
 			url.searchParams.set('scope', grantableScope(url.searchParams.get('scope')))
 			await restoreUnknownClient(url.searchParams, request.headers)
 			request = new Request(url, request)
+		}
+		if (url.pathname === MCP_TOKEN && request.method === 'POST') {
+			const grant = await readRefreshGrant(request)
+			const response = await auth.handler(grant.request)
+			if (grant.refreshToken && response.status === 200) {
+				try {
+					await retireRefreshedToken(grant.refreshToken)
+				} catch (err) {
+					// The client already has its new tokens; failing the response
+					// would strand it. The old token lapses on its own schedule.
+					log.error({ err }, 'mcp refresh: could not retire the used refresh token')
+				}
+			}
+			return withoutLoginPromptSetCookie(response)
 		}
 	}
 	return withoutLoginPromptSetCookie(await auth.handler(request))
