@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { AlertCircle, CheckCircle2, Circle, Layers2, Loader2, MinusCircle, XCircle } from 'lucide-react'
 import * as React from 'react'
 
@@ -134,7 +135,7 @@ function ProviderRow({ progress, label, tier }: { progress: ProviderProgress; la
 			)}
 			<span className={cn('font-mono', muted && 'line-through')}>{label}</span>
 			{badge && (
-				<Badge variant={BADGE_VARIANT[progress.status]} className={cn('h-4 px-1.5 py-0 text-3xs font-normal', BADGE_TONE[progress.status])}>
+				<Badge variant={BADGE_VARIANT[progress.status]} className={badgeTone({ status: progress.status })}>
 					{badge}
 				</Badge>
 			)}
@@ -203,13 +204,17 @@ const BADGE_VARIANT: Record<ProviderProgress['status'], 'secondary' | 'outline' 
 	skipped: 'outline',
 }
 
-const BADGE_TONE: Record<ProviderProgress['status'], string> = {
-	pending: 'text-muted-foreground',
-	in_progress: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-	done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-	failed: '',
-	skipped: 'text-muted-foreground',
-}
+const badgeTone = cva('h-4 px-1.5 py-0 text-3xs font-normal', {
+	variants: {
+		status: {
+			pending: 'text-muted-foreground',
+			in_progress: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+			done: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+			failed: '',
+			skipped: 'text-muted-foreground',
+		} satisfies Record<ProviderProgress['status'], string>,
+	},
+})
 
 function SpinnerIcon({ className }: { className?: string }): React.ReactElement {
 	return <Loader2 className={cn('animate-spin', className)} />

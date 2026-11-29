@@ -4,6 +4,7 @@ import { tanstackConfig } from '@tanstack/eslint-config'
 import prettierConfig from 'eslint-config-prettier'
 import simpleImportSort from 'eslint-plugin-simple-import-sort'
 import i18next from 'eslint-plugin-i18next'
+import { plugin as shadcn } from '@shadcn/lint'
 
 // Localization (plan 36): where hardcoded user-visible text is a lint error.
 // Everything under components and routes. An area that has not been
@@ -84,6 +85,24 @@ export default [
 					},
 				},
 			],
+		},
+	},
+	{
+		// @shadcn/lint, stage 1: styling that is broken or that the linter
+		// cannot read, with no design decision behind the fix. Classes Tailwind
+		// cannot generate, class names built at runtime (which hide classes from
+		// the first rule), and inline styles. A value known only at runtime goes
+		// through a CSS custom property: `style={{ '--w': x }}` with `w-(--w)`.
+		// The token rules (no-raw-colors, no-arbitrary-values) and no-restyle
+		// wait on semantic tokens and component contracts. Emails are inline-
+		// styled by design, and the theme pages render raw palettes on purpose.
+		files: ['src/**/*.{ts,tsx}'],
+		ignores: ['src/emails/**', 'src/components/theme/**', '**/*.stories.tsx'],
+		plugins: { shadcn },
+		rules: {
+			'shadcn/no-unknown-classes': 'error',
+			'shadcn/require-static-classes': 'error',
+			'shadcn/no-inline-styles': 'error',
 		},
 	},
 	{

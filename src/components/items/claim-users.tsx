@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 import UserAvatar from '@/components/common/user-avatar'
 import { TapTooltip, TapTooltipContent, TapTooltipTrigger, TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -19,7 +21,11 @@ export function ClaimUsers({ claims, className }: Props) {
 				<TapTooltipTrigger asChild>
 					<div className={cn('inline-flex items-center', className)}>
 						{claims.map((claim, i) => (
-							<span key={claim.user.id} className={cn('relative inline-flex', i > 0 && '-ml-2')} style={{ zIndex: claims.length - i }}>
+							<span
+								key={claim.user.id}
+								className={cn('relative inline-flex z-(--stack)', i > 0 && '-ml-2')}
+								style={{ '--stack': claims.length - i } as CSSProperties}
+							>
 								<UserAvatar name={claim.user.name} image={claim.user.image} size="small" className="ring-2 ring-background" />
 							</span>
 						))}

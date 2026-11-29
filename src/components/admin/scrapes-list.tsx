@@ -26,8 +26,13 @@ import { buildScraperLookups } from './scrape-stats'
 // `group-hover/row:bg-muted/40` rule keeps the row's hover bg consistent
 // across the sticky and non-sticky cells. A right border separates the
 // pinned column from the scrolling content visually.
-export const STICKY_INSPECT_HEAD = 'sticky left-0 z-20 w-13 bg-card border-r'
-export const STICKY_INSPECT_CELL = 'sticky left-0 z-10 w-13 bg-card border-r text-right group-hover/row:bg-muted/40'
+export function StickyInspectHead({ children }: { children: React.ReactNode }) {
+	return <TableHead className="sticky left-0 z-20 w-13 bg-card border-r">{children}</TableHead>
+}
+
+export function StickyInspectCell({ children }: { children: React.ReactNode }) {
+	return <TableCell className="sticky left-0 z-10 w-13 bg-card border-r text-right group-hover/row:bg-muted/40">{children}</TableCell>
+}
 
 export function ScrapesList() {
 	const scrapesQuery = useQuery({ queryKey: ['admin', 'scrapes'], queryFn: () => listScrapesAsAdmin() })
@@ -54,9 +59,9 @@ export function ScrapesList() {
 				<Table>
 					<TableHeader>
 						<TableRow>
-							<TableHead className={STICKY_INSPECT_HEAD}>
+							<StickyInspectHead>
 								<span className="sr-only">{m.admin_scraping_history_inspect()}</span>
-							</TableHead>
+							</StickyInspectHead>
 							<TableHead className="whitespace-nowrap">{m.admin_scraping_field_when()}</TableHead>
 							<TableHead>{m.admin_scraping_field_url()}</TableHead>
 							<TableHead>{m.admin_scraping_field_provider()}</TableHead>
@@ -93,7 +98,7 @@ function ScrapeRow({ row, labelFor, onInspect }: { row: ScrapeListRow; labelFor:
 
 	return (
 		<TableRow className="group/row">
-			<TableCell className={STICKY_INSPECT_CELL}>
+			<StickyInspectCell>
 				<Button
 					type="button"
 					variant="outline"
@@ -103,7 +108,7 @@ function ScrapeRow({ row, labelFor, onInspect }: { row: ScrapeListRow; labelFor:
 				>
 					<Eye className="size-4" />
 				</Button>
-			</TableCell>
+			</StickyInspectCell>
 			<TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
 				<span title={formatDateTime(row.createdAt)}>{formatWhen(row.createdAt)}</span>
 			</TableCell>

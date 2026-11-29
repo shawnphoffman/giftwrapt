@@ -18,7 +18,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
 import { Check, GripVertical, Layers, ListOrdered, Shuffle } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 
@@ -433,14 +433,19 @@ function SortableRow({
 	onToggleSelect: (id: EntryId) => void
 }) {
 	const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: entry.id })
+	// dnd-kit hands back the drag offset and transition every frame, so they
+	// ride in custom properties; unset, both fall back to none.
 	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-		opacity: isDragging ? 0.4 : 1,
-	}
+		'--drag-transform': CSS.Transform.toString(transform),
+		'--drag-transition': transition,
+	} as CSSProperties
 	const dragHandleProps: DragHandleProps = { ...attributes, ...listeners }
 	return (
-		<div ref={setNodeRef} style={style}>
+		<div
+			ref={setNodeRef}
+			className={cn('[transform:var(--drag-transform)] [transition:var(--drag-transition)]', isDragging ? 'opacity-40' : 'opacity-100')}
+			style={style}
+		>
 			<EntryRow
 				entry={entry}
 				dragHandleProps={dragHandleProps}

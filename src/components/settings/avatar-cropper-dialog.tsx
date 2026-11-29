@@ -1,7 +1,7 @@
 'use client'
 
 import { Loader2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 
 import {
 	clampTranslation,
@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
+import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
 // Client-side circular crop dialog. Shown after the user picks an image
@@ -239,13 +240,23 @@ export function AvatarCropperDialog({ open, onOpenChange, imageSrc, fileName, on
 								draggable={false}
 								onLoad={handleImageLoad}
 								onError={() => setLoadError(true)}
-								className="pointer-events-none absolute top-0 left-0 origin-top-left max-w-none will-change-transform"
-								style={{
-									width: naturalSize ? `${naturalSize.w}px` : 'auto',
-									height: naturalSize ? `${naturalSize.h}px` : 'auto',
-									transform: naturalSize ? `translate3d(${tx}px, ${ty}px, 0) scale(${scale})` : undefined,
-									visibility: naturalSize ? 'visible' : 'hidden',
-								}}
+								className={cn(
+									'pointer-events-none absolute top-0 left-0 origin-top-left max-w-none will-change-transform',
+									naturalSize
+										? 'visible w-(--img-w) h-(--img-h) [transform:translate3d(var(--img-x),var(--img-y),0)_scale(var(--img-scale))]'
+										: 'invisible w-auto h-auto'
+								)}
+								style={
+									naturalSize
+										? ({
+												'--img-w': `${naturalSize.w}px`,
+												'--img-h': `${naturalSize.h}px`,
+												'--img-x': `${tx}px`,
+												'--img-y': `${ty}px`,
+												'--img-scale': scale,
+											} as CSSProperties)
+										: undefined
+								}
 							/>
 						)}
 
@@ -263,8 +274,7 @@ export function AvatarCropperDialog({ open, onOpenChange, imageSrc, fileName, on
 
 						<div
 							aria-hidden
-							className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-white/40"
-							style={{ boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.55)' }}
+							className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-white/40 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
 						/>
 					</div>
 

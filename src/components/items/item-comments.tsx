@@ -81,9 +81,8 @@ export function ItemComments({ itemId, commentCount = 0, trailing }: Props) {
 					ref={gridRef}
 					className={cn(
 						'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
-						open ? 'opacity-100' : 'opacity-0'
+						open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
 					)}
-					style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
 					onTransitionEnd={e => {
 						if (e.target !== e.currentTarget || e.propertyName !== 'grid-template-rows') return
 						if (open) setSettled(true)

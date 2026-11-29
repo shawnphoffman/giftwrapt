@@ -170,6 +170,7 @@
 		"@inlang/paraglide-js": "3.2.2",
 		"@inlang/plugin-message-format": "^4.6.0",
 		"@inquirer/prompts": "^8.4.2",
+		"@shadcn/lint": "0.2.5",
 		"@storybook/addon-a11y": "^10.1.3",
 		"@storybook/addon-docs": "^10.1.3",
 		"@storybook/addon-themes": "^10.1.3",

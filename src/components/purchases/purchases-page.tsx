@@ -33,6 +33,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { TapTooltip, TapTooltipContent, TapTooltipTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { detectCarrier } from '@/lib/tracking/carriers'
+import { cn } from '@/lib/utils'
 
 // recharts is ~350 KB. The chart cards only render once spend data is
 // summarised, so paying that cost up front for every /purchases visit
@@ -296,8 +297,10 @@ export function PurchasesPageContent({ items, partner }: Props) {
 												<TableRow className="hover:bg-transparent border-0">
 													<TableCell colSpan={5} className="p-0">
 														<div
-															className="grid transition-[grid-template-rows] duration-200 ease-out"
-															style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
+															className={cn(
+																'grid transition-[grid-template-rows] duration-200 ease-out',
+																isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+															)}
 															aria-hidden={!isOpen}
 														>
 															<div className="overflow-hidden">

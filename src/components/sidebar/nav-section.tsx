@@ -1,4 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
+import { cva } from 'class-variance-authority'
 
 import {
 	SidebarGroup,
@@ -23,7 +24,8 @@ export type NavItem = {
 	url: string
 	icon?: React.ElementType
 	hoverColor?: string
-	className?: string
+	// Highlights one item in its section; the classes live in navItemTone.
+	tone?: 'suggestions'
 	mask?: string
 	activeOptions?: React.ComponentProps<typeof Link>['activeOptions']
 	activePaths?: Array<string>
@@ -64,6 +66,15 @@ export const NavItem = ({ item, className }: { item: NavItem; className?: string
 	)
 }
 
+const navItemTone = cva('', {
+	variants: {
+		tone: {
+			suggestions:
+				'bg-gradient-to-r from-amber-500/10 via-pink-500/10 to-fuchsia-500/10 hover:from-amber-500/20 hover:via-pink-500/20 hover:to-fuchsia-500/20 text-fuchsia-600 dark:text-fuchsia-300 hover:text-fuchsia-600 dark:hover:text-fuchsia-300',
+		},
+	},
+})
+
 export default function NavSection({ title, items, className }: Props) {
 	return (
 		<SidebarGroup className={className}>
@@ -73,7 +84,7 @@ export default function NavSection({ title, items, className }: Props) {
 			<SidebarGroupContent>
 				<SidebarMenu>
 					{items.map(item => (
-						<NavItem key={item.url} item={item} className={item.className} />
+						<NavItem key={item.url} item={item} className={navItemTone({ tone: item.tone })} />
 					))}
 				</SidebarMenu>
 			</SidebarGroupContent>

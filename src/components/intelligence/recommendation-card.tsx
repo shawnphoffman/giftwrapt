@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { httpsUpgrade } from '@/lib/image-url'
@@ -158,7 +158,6 @@ const SEVERITY_META: Record<
 		label: () => string
 		bar: string
 		badgeVariant: SeverityVariant
-		badgeClass?: string
 	}
 > = {
 	info: {
@@ -174,7 +173,6 @@ const SEVERITY_META: Record<
 		label: () => m.intelligence_severity_badge_suggest(),
 		bar: 'bg-amber-500',
 		badgeVariant: 'amber',
-		badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30 border-transparent',
 	},
 	important: {
 		icon: AlertTriangle,
@@ -344,7 +342,10 @@ export function RecommendationCard({
 				<Badge
 					data-intelligence="card-severity-badge"
 					variant={sev.badgeVariant === 'amber' ? 'outline' : sev.badgeVariant}
-					className={cn('uppercase text-3xs tracking-wide', sev.badgeClass)}
+					className={cn(
+						'uppercase text-3xs tracking-wide',
+						sev.badgeVariant === 'amber' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30 border-transparent'
+					)}
 				>
 					<SevIcon className="size-3" />
 					{sev.label()}
@@ -478,12 +479,6 @@ function RecommendationConfirmDialog({
 		? (action?.confirmCopy ?? action?.description ?? dismissDescription)
 		: (action?.confirmCopy ?? action?.description ?? m.intelligence_confirm_action_body())
 	const confirmLabel = isDismissLike ? m.intelligence_dismiss_button() : (action?.label ?? m.action_confirm())
-	const confirmClass = isDestructive
-		? buttonVariants({ variant: 'destructive' })
-		: cn(
-				buttonVariants({ variant: 'default' }),
-				'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white'
-			)
 
 	return (
 		<AlertDialog
@@ -506,7 +501,12 @@ function RecommendationConfirmDialog({
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel data-intelligence="confirm-cancel">{m.action_cancel()}</AlertDialogCancel>
-					<AlertDialogAction data-intelligence="confirm-confirm" className={confirmClass} onClick={onConfirm}>
+					<AlertDialogAction
+						data-intelligence="confirm-confirm"
+						variant={isDestructive ? 'destructive' : 'default'}
+						className={cn(!isDestructive && 'bg-emerald-600 hover:bg-emerald-500 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white')}
+						onClick={onConfirm}
+					>
 						{confirmLabel}
 					</AlertDialogAction>
 				</AlertDialogFooter>

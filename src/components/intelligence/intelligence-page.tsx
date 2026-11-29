@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCheck, ChevronDown, ChevronRight, Loader2, RefreshCw, RotateCcw, Sparkles } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 
 import DependentAvatar from '@/components/common/dependent-avatar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -568,8 +568,8 @@ function ProgressBar({ total, reviewed, active }: { total: number; reviewed: num
 			<div data-intelligence="page-progress-track" className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
 				<div
 					data-intelligence="page-progress-fill"
-					className="h-full bg-linear-to-r from-amber-400 to-fuchsia-500 transition-[width]"
-					style={{ width: `${pct}%` }}
+					className="h-full w-(--progress) bg-linear-to-r from-amber-400 to-fuchsia-500 transition-[width]"
+					style={{ '--progress': `${pct}%` } as CSSProperties}
 				/>
 			</div>
 		</div>

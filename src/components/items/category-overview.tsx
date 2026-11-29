@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 import type { CategoryClaimStats } from '@/lib/category-claims'
 import { formatList } from '@/lib/i18n/format'
 import type { CategoryKey } from '@/lib/item-categories'
@@ -19,7 +21,7 @@ export function ClaimMeter({ total, claimed, className }: CategoryClaimStats & {
 	const percent = total > 0 ? Math.round((claimed / total) * 100) : 0
 	return (
 		<span aria-hidden className={cn('block h-1.5 overflow-hidden rounded-full bg-border', className)}>
-			<span className="block h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
+			<span className="block h-full w-(--claimed) rounded-full bg-primary" style={{ '--claimed': `${percent}%` } as CSSProperties} />
 		</span>
 	)
 }

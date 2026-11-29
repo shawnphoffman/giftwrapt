@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ExternalLink, Gift, PackageOpen, PackagePlus, PenLine } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 
@@ -15,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDate } from '@/lib/i18n/format'
 import { type GifterUnitGroup, groupByGifterUnit, type ReceivedRow } from '@/lib/received-grouping'
 import { matchesTimeframe, type TimeframeValue } from '@/lib/timeframe'
+import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
 type Props = {
@@ -181,8 +183,10 @@ export function ReceivedPageContent({ data, onDraftThankYou }: Props) {
 														<TableRow className="hover:bg-transparent border-0">
 															<TableCell colSpan={5} className="p-0">
 																<div
-																	className="grid transition-[grid-template-rows] duration-200 ease-out"
-																	style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
+																	className={cn(
+																		'grid transition-[grid-template-rows] duration-200 ease-out',
+																		isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+																	)}
 																	aria-hidden={!isOpen}
 																>
 																	<div className="overflow-hidden">
@@ -223,19 +227,14 @@ export function ReceivedPageContent({ data, onDraftThankYou }: Props) {
 										label={m.received_label_total()}
 										value={metrics.totalItems}
 										icon={<PackageOpen className="size-6" />}
-										gradient="bg-gradient-to-br from-cyan-400/40 via-sky-400/30 to-blue-500/40"
+										tone="cyan"
 									/>
-									<MetricCard
-										label={m.received_label_gifts()}
-										value={metrics.totalGifts}
-										icon={<Gift className="size-6" />}
-										gradient="bg-gradient-to-br from-pink-400/40 via-rose-400/30 to-orange-400/40"
-									/>
+									<MetricCard label={m.received_label_gifts()} value={metrics.totalGifts} icon={<Gift className="size-6" />} tone="pink" />
 									<MetricCard
 										label={m.received_label_off_list()}
 										value={metrics.totalAddons}
 										icon={<PackagePlus className="size-6" />}
-										gradient="bg-gradient-to-br from-violet-400/40 via-purple-400/30 to-fuchsia-500/40"
+										tone="violet"
 									/>
 								</div>
 							</>
@@ -307,9 +306,29 @@ function UnitAvatars({ members }: { members: GifterUnit['members'] }) {
 	)
 }
 
-function MetricCard({ label, value, icon, gradient }: { label: string; value: number; icon?: React.ReactNode; gradient?: string }) {
+const metricCardTone = cva('bg-gradient-to-br', {
+	variants: {
+		tone: {
+			cyan: 'from-cyan-400/40 via-sky-400/30 to-blue-500/40',
+			pink: 'from-pink-400/40 via-rose-400/30 to-orange-400/40',
+			violet: 'from-violet-400/40 via-purple-400/30 to-fuchsia-500/40',
+		},
+	},
+})
+
+function MetricCard({
+	label,
+	value,
+	icon,
+	tone,
+}: {
+	label: string
+	value: number
+	icon?: React.ReactNode
+	tone: 'cyan' | 'pink' | 'violet'
+}) {
 	return (
-		<Card size="sm" className={gradient}>
+		<Card size="sm" className={metricCardTone({ tone })}>
 			<CardContent className="flex flex-col gap-3 py-5">
 				<div className="text-base font-medium flex items-center gap-2">
 					{icon}

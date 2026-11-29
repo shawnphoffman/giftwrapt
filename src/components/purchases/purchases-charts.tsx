@@ -4,6 +4,7 @@
 // island only when the page actually renders charts keeps ~350 KB of
 // recharts off the static graph for `/purchases`.
 
+import type { CSSProperties } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { CardContent } from '@/components/ui/card'
@@ -83,7 +84,11 @@ export function SpendByRecipientChart({ data }: { data: Array<RecipientPoint> })
 	return (
 		<CardContent>
 			{data.length > 0 ? (
-				<ChartContainer config={spendChartConfig()} className="aspect-auto w-full" style={{ height }}>
+				<ChartContainer
+					config={spendChartConfig()}
+					className="aspect-auto w-full h-(--chart-height)"
+					style={{ '--chart-height': `${height}px` } as CSSProperties}
+				>
 					<BarChart accessibilityLayer layout="vertical" data={data} margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
 						<defs>
 							<linearGradient id="fillGiftsH" x1="0" y1="0" x2="1" y2="0">

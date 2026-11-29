@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { type ColumnDef, flexRender, getCoreRowModel, type PaginationState, useReactTable } from '@tanstack/react-table'
+import { cva } from 'class-variance-authority'
 import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -32,15 +33,20 @@ function cronStatusLabel(status: CronRun['status']): string {
 	}
 }
 
+const statusBadge = cva('', {
+	variants: {
+		status: {
+			running: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+			success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+			error: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
+			skipped: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+		},
+	},
+})
+
 function StatusBadge({ status }: { status: CronRun['status'] }) {
-	const variant = {
-		running: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
-		success: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-		error: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
-		skipped: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-	}[status]
 	return (
-		<Badge variant="outline" className={variant}>
+		<Badge variant="outline" className={statusBadge({ status })}>
 			{cronStatusLabel(status)}
 		</Badge>
 	)

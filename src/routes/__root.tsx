@@ -95,6 +95,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			lang={getLocale()}
 			{...{ [LOCALES_ATTRIBUTE]: offeredLocales().join(',') }}
 			className="dark"
+			// The reader's text size is a runtime root font-size; setTextSize in
+			// text-size.ts writes the same value to documentElement.style.
+			// eslint-disable-next-line shadcn/no-inline-styles
 			style={textSize ? textSizeStyle(textSize) : undefined}
 			suppressHydrationWarning
 		>

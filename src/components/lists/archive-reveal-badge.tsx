@@ -1,10 +1,9 @@
 import { useState } from 'react'
 
-import { badgeVariants } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { ArchiveBannerInfo } from '@/lib/archive-schedule-loader'
 import { formatDate } from '@/lib/i18n/format'
-import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
 // Event and default reveal dates are calendar dates sent as UTC midnight of
@@ -31,13 +30,14 @@ export function ArchiveRevealBadge({ archiveInfo, recipientName }: { archiveInfo
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger
-				className={cn(badgeVariants({ variant: 'secondary' }), 'h-7 shrink-0 cursor-pointer hover:bg-secondary/80')}
-				title={m.lists_reveal_badge_title({ date: longDate })}
-				aria-label={m.lists_reveal_details_badge_label({ date: longDate })}
-			>
-				<span>{m.lists_reveal_badge_text({ date: shortDate })}</span>
-			</DialogTrigger>
+			<Badge asChild variant="secondary" className="h-7 shrink-0 cursor-pointer hover:bg-secondary/80">
+				<DialogTrigger
+					title={m.lists_reveal_badge_title({ date: longDate })}
+					aria-label={m.lists_reveal_details_badge_label({ date: longDate })}
+				>
+					<span>{m.lists_reveal_badge_text({ date: shortDate })}</span>
+				</DialogTrigger>
+			</Badge>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="pr-10">{m.lists_reveal_dialog_title({ date: longDate })}</DialogTitle>

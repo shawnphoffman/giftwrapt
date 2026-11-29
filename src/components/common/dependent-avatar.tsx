@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { Sprout } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -15,13 +16,18 @@ type DependentAvatarProps = {
 // neutral so a baby and a pet read the same in the UI - the user's name
 // disambiguates. Mirrors the avatar-conventions in `architecture.md`
 // (avatar + name everywhere a user is selectable).
+const avatarSize = cva('', {
+	variants: {
+		size: {
+			huge: 'size-28',
+			large: 'xs:size-18 size-12',
+			medium: 'size-10',
+			small: 'size-6',
+		},
+	},
+})
+
 export default function DependentAvatar({ name, image, className, size = 'medium' }: DependentAvatarProps) {
-	const parentVariants = {
-		huge: 'size-28',
-		large: 'xs:size-18 size-12',
-		medium: 'size-10',
-		small: 'size-6',
-	}
 	const iconVariants = {
 		huge: 'size-14',
 		large: 'xs:size-10 size-5',
@@ -29,7 +35,7 @@ export default function DependentAvatar({ name, image, className, size = 'medium
 		small: 'size-3',
 	}
 	return (
-		<Avatar className={cn('', parentVariants[size], className)}>
+		<Avatar className={cn(avatarSize({ size }), className)}>
 			<AvatarImage src={image || undefined} alt={name} />
 			<AvatarFallback className={cn('bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300')}>
 				<Sprout className={iconVariants[size]} aria-label={name} />

@@ -136,6 +136,9 @@ function SignIn() {
 		return (
 			<div
 				className="flex items-center justify-center w-full h-screen"
+				// Inline on purpose: this splash paints from the SSR HTML before the
+				// stylesheet applies, so classes alone would leave it uncentered.
+				// eslint-disable-next-line shadcn/no-inline-styles
 				style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
 			>
 				<Loading />

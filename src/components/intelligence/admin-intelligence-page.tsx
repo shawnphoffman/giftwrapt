@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority'
 import { format } from 'date-fns'
 import {
 	AlertTriangle,
@@ -444,14 +445,14 @@ export function HealthGrid({ data, providerSummary }: { data: AdminIntelligenceD
 				label={m.admin_intel_metric_active_recs()}
 				value={health.totalActiveRecs.toString()}
 				sub={m.admin_intel_metric_active_recs_sub({ count: health.analyzers.length })}
-				gradient="from-fuchsia-400/40 via-pink-400/30 to-rose-500/40"
+				tone="fuchsia"
 			/>
 			<MetricCard
 				icon={PlayCircle}
 				label={m.admin_intel_metric_runs_24h()}
 				value={m.admin_intel_metric_runs_value({ count: health.last24h.success })}
 				sub={m.admin_intel_metric_runs_sub({ skipped: sumBucket(health.last24h.skipped), errors: health.last24h.error })}
-				gradient="from-emerald-400/40 via-teal-400/30 to-cyan-500/40"
+				tone="emerald"
 			/>
 			<MetricCard
 				icon={Hash}
@@ -461,14 +462,14 @@ export function HealthGrid({ data, providerSummary }: { data: AdminIntelligenceD
 					tokensIn: compactNumber(health.dailyTokensIn),
 					tokensOut: compactNumber(health.dailyTokensOut),
 				})}
-				gradient="from-amber-400/40 via-orange-400/30 to-pink-500/40"
+				tone="amber"
 			/>
 			<MetricCard
 				icon={Cpu}
 				label={m.admin_intel_metric_cost_day()}
 				value={`~${formatCurrency(health.dailyEstimatedCostUsd, 'USD')}`}
 				sub={providerSummary}
-				gradient="from-violet-400/40 via-purple-400/30 to-fuchsia-500/40"
+				tone="violet"
 			/>
 
 			<div className="lg:col-span-2 xl:col-span-4 grid grid-cols-1 xl:grid-cols-2 gap-3">
@@ -545,21 +546,32 @@ function QueueStat({ icon: Icon, label, value }: { icon: React.ComponentType<{ c
 	)
 }
 
+const metricCardTone = cva('bg-linear-to-br', {
+	variants: {
+		tone: {
+			fuchsia: 'from-fuchsia-400/40 via-pink-400/30 to-rose-500/40',
+			emerald: 'from-emerald-400/40 via-teal-400/30 to-cyan-500/40',
+			amber: 'from-amber-400/40 via-orange-400/30 to-pink-500/40',
+			violet: 'from-violet-400/40 via-purple-400/30 to-fuchsia-500/40',
+		},
+	},
+})
+
 function MetricCard({
 	icon: Icon,
 	label,
 	value,
 	sub,
-	gradient,
+	tone,
 }: {
 	icon: React.ComponentType<{ className?: string }>
 	label: string
 	value: string
 	sub: string
-	gradient: string
+	tone: 'fuchsia' | 'emerald' | 'amber' | 'violet'
 }) {
 	return (
-		<Card className={cn('bg-linear-to-br', gradient)}>
+		<Card className={metricCardTone({ tone })}>
 			<CardHeader>
 				<CardTitle className="text-2xl flex items-center gap-2">
 					<Icon className="size-5" />

@@ -9,15 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { m } from '@/paraglide/messages.js'
 
-import {
-	DetailField,
-	DetailGrid,
-	formatDateTime,
-	formatDurationMs,
-	formatWhen,
-	STICKY_INSPECT_CELL,
-	STICKY_INSPECT_HEAD,
-} from './scrapes-list'
+import { DetailField, DetailGrid, formatDateTime, formatDurationMs, formatWhen, StickyInspectCell, StickyInspectHead } from './scrapes-list'
 
 // The Lookup History card on /admin/barcode lives here. Loads the most
 // recent rows from barcode_lookup_history (one per scan the iOS app
@@ -52,9 +44,9 @@ export function BarcodeLookupsList() {
 				<Table>
 					<TableHeader>
 						<TableRow>
-							<TableHead className={STICKY_INSPECT_HEAD}>
+							<StickyInspectHead>
 								<span className="sr-only">{m.admin_settings_barcode_lookups_inspect_column()}</span>
-							</TableHead>
+							</StickyInspectHead>
 							<TableHead className="whitespace-nowrap">{m.admin_settings_barcode_lookups_when_column()}</TableHead>
 							<TableHead>{m.admin_settings_barcode_lookups_code_column()}</TableHead>
 							<TableHead>{m.admin_settings_barcode_lookups_provider_column()}</TableHead>
@@ -107,7 +99,7 @@ function LookupRow({ row, onInspect }: { row: BarcodeLookupListRow; onInspect: (
 
 	return (
 		<TableRow className="group/row">
-			<TableCell className={STICKY_INSPECT_CELL}>
+			<StickyInspectCell>
 				<Button
 					type="button"
 					variant="outline"
@@ -117,7 +109,7 @@ function LookupRow({ row, onInspect }: { row: BarcodeLookupListRow; onInspect: (
 				>
 					<Eye className="size-4" />
 				</Button>
-			</TableCell>
+			</StickyInspectCell>
 			<TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
 				<span title={formatDateTime(row.createdAt)}>{formatWhen(row.createdAt)}</span>
 			</TableCell>

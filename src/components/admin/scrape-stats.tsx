@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { cva } from 'class-variance-authority'
 import { AlertTriangle, Copy, ListOrdered } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -221,7 +222,7 @@ function ProviderTable({
 									</TableCell>
 									<TableCell className="text-right tabular-nums">{formatNumber(r.total)}</TableCell>
 									<TableCell className="text-right tabular-nums">{formatNumber(r.failCount)}</TableCell>
-									<TableCell className={cn('text-right tabular-nums', failRateClass(failRate * 100))}>
+									<TableCell className={cn('text-right tabular-nums', failRateTone({ level: failRateLevel(failRate * 100) }))}>
 										{formatNumber(failRate, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })}
 									</TableCell>
 									<TableCell className="text-right tabular-nums text-muted-foreground">
@@ -396,10 +397,20 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 	return <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{children}</h4>
 }
 
-function failRateClass(rate: number): string {
-	if (rate >= 25) return 'text-destructive font-medium'
-	if (rate >= 10) return 'text-amber-600 dark:text-amber-500'
-	return ''
+const failRateTone = cva('', {
+	variants: {
+		level: {
+			high: 'text-destructive font-medium',
+			elevated: 'text-amber-600 dark:text-amber-500',
+			normal: '',
+		},
+	},
+})
+
+function failRateLevel(rate: number): 'high' | 'elevated' | 'normal' {
+	if (rate >= 25) return 'high'
+	if (rate >= 10) return 'elevated'
+	return 'normal'
 }
 
 function formatMs(ms: number): string {

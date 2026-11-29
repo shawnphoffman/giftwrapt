@@ -3,6 +3,7 @@
 // transitively). Splitting the charts off keeps ~350 KB of recharts off
 // the static graph for /admin/intelligence and its sibling tabs.
 
+import type { CSSProperties } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,7 +25,7 @@ function shortDate(iso: string): string {
 function LegendDot({ color, label }: { color: string; label: string }) {
 	return (
 		<span className="inline-flex items-center gap-1.5">
-			<span className="size-2.5 rounded-sm" style={{ background: color }} />
+			<span className="size-2.5 rounded-sm bg-(--legend-dot)" style={{ '--legend-dot': color } as CSSProperties} />
 			{label}
 		</span>
 	)

@@ -6,14 +6,13 @@ import { toast } from 'sonner'
 
 import { cancelArchiveDefer, forceArchiveList, setArchiveDefer } from '@/api/archive-defer'
 import { RichMessage } from '@/components/common/rich-message'
-import { badgeVariants } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { ArchiveBannerInfo } from '@/lib/archive-schedule-loader'
 import { formatDate } from '@/lib/i18n/format'
 import { itemsKeys } from '@/lib/queries/items'
-import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
 // Event and default reveal dates are calendar dates sent as UTC midnight of
@@ -167,13 +166,14 @@ export function ArchiveManagerBadge({
 				if (!next) reset()
 			}}
 		>
-			<DialogTrigger
-				className={cn(badgeVariants({ variant: 'secondary' }), 'h-7 shrink-0 cursor-pointer hover:bg-secondary/80')}
-				title={extended ? m.lists_reveal_badge_title_extended({ date: longDate }) : m.lists_reveal_badge_title({ date: longDate })}
-				aria-label={m.lists_reveal_manage_badge_label({ date: longDate })}
-			>
-				<span>{extended ? m.lists_reveal_badge_text_extended({ date: shortDate }) : m.lists_reveal_badge_text({ date: shortDate })}</span>
-			</DialogTrigger>
+			<Badge asChild variant="secondary" className="h-7 shrink-0 cursor-pointer hover:bg-secondary/80">
+				<DialogTrigger
+					title={extended ? m.lists_reveal_badge_title_extended({ date: longDate }) : m.lists_reveal_badge_title({ date: longDate })}
+					aria-label={m.lists_reveal_manage_badge_label({ date: longDate })}
+				>
+					<span>{extended ? m.lists_reveal_badge_text_extended({ date: shortDate }) : m.lists_reveal_badge_text({ date: shortDate })}</span>
+				</DialogTrigger>
+			</Badge>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle className="pr-10">
