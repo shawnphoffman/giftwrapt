@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 
 import type { SchemaDatabase } from '@/db'
 import { users } from '@/db/schema'
+import { isUserBanned } from '@/lib/user-ban'
 
 // Accept either the top-level db or a transaction (PgTransaction extends
 // the same surface for `update` / `query.users.findFirst`). Callers in
@@ -36,6 +37,17 @@ export class ChildPartnerError extends Error {
 	}
 }
 
+// A banned account is gone for everyone else (see lib/people.ts), so it can't
+// be newly named as a partner. An existing partner who is banned later stays
+// until the user changes it: re-saving the same partner is not refused, so a
+// profile form that resends `partnerId` on every save keeps working.
+export class BannedPartnerError extends Error {
+	constructor() {
+		super('That account cannot be chosen as a partner.')
+		this.name = 'BannedPartnerError'
+	}
+}
+
 // Mutates rows for the old partner (if any), the new partner's prior
 // partner (if any), the new partner (if any), and returns the columns
 // the caller should write to the user's OWN row.
@@ -61,10 +73,16 @@ export async function applyPartnerAndAnniversary(tx: Tx, input: PartnerUpdateInp
 		if (newPartnerId) {
 			const [self, newPartner] = await Promise.all([
 				tx.query.users.findFirst({ where: eq(users.id, userId), columns: { role: true } }),
-				tx.query.users.findFirst({ where: eq(users.id, newPartnerId), columns: { role: true, partnerId: true } }),
+				tx.query.users.findFirst({
+					where: eq(users.id, newPartnerId),
+					columns: { role: true, partnerId: true, banned: true, banExpires: true },
+				}),
 			])
 			if (self?.role === 'child' || newPartner?.role === 'child') {
 				throw new ChildPartnerError()
+			}
+			if (newPartner && newPartnerId !== currentPartnerId && isUserBanned(newPartner)) {
+				throw new BannedPartnerError()
 			}
 			newPartnerExistingPartnerId = newPartner?.partnerId ?? null
 		}

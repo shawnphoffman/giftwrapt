@@ -203,11 +203,12 @@ async function sendCommentEmails(args: {
 	if (notifyOwner) {
 		const owner = await dbx.query.users.findFirst({
 			where: eq(users.id, list.ownerId),
-			columns: { id: true, name: true, email: true },
+			columns: { id: true, name: true, email: true, banned: true },
 		})
 		if (owner) {
 			const username = owner.name || null
-			add({ userId: owner.id, email: owner.email, username, mentioned: false })
+			// A banned owner gets no email; their guardians still do.
+			if (!owner.banned) add({ userId: owner.id, email: owner.email, username, mentioned: false })
 			for (const g of await getGuardianRecipients(dbx, list.ownerId)) {
 				add({ userId: g.id, email: g.email, username, mentioned: false })
 			}

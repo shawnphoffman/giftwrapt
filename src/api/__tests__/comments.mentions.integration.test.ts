@@ -134,6 +134,20 @@ describe('createItemComment - notification emails', () => {
 		})
 	})
 
+	it('does not email a banned owner', async () => {
+		await withRollback(async tx => {
+			await enableCommentEmails(tx)
+			const owner = await makeUser(tx, { banned: true })
+			const author = await makeUser(tx)
+			const list = await makeList(tx, { ownerId: owner.id })
+			const item = await makeItem(tx, { listId: list.id })
+
+			await createItemCommentImpl({ userId: author.id, input: { itemId: item.id, comment: 'nice pick' }, dbx: tx })
+
+			expect(sendNewCommentEmail).not.toHaveBeenCalled()
+		})
+	})
+
 	it('sends the comment body with mentions flattened to plain @Name', async () => {
 		await withRollback(async tx => {
 			await enableCommentEmails(tx)

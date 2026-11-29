@@ -7,6 +7,8 @@ import { makeUser } from '@test/integration/factories'
 import { withRollback } from '@test/integration/setup'
 import { describe, expect, it, vi } from 'vitest'
 
+import { userRelationLabels } from '@/db/schema'
+
 import { relationshipRemindersImpl } from '../relationship-reminders'
 
 vi.mock('@/lib/resend', () => ({
@@ -15,7 +17,7 @@ vi.mock('@/lib/resend', () => ({
 	sendValentinesDayReminderEmail: vi.fn(() => Promise.resolve(null)),
 }))
 
-const { sendValentinesDayReminderEmail } = await import('@/lib/resend')
+const { sendParentsDayReminderEmail, sendValentinesDayReminderEmail } = await import('@/lib/resend')
 
 function settingsFor(country: string) {
 	return {
@@ -73,6 +75,28 @@ describe('relationshipRemindersImpl Valentine’s date', () => {
 			await makeCouple(tx)
 			const result = await relationshipRemindersImpl({ db: tx, now: FEB_7, settings: settingsFor('ZZ') })
 			expect(result.valentinesDayReminders).toBe(1)
+		})
+	})
+})
+
+describe('relationshipRemindersImpl banned users', () => {
+	// today + 7 == Mother's Day in the US (second Sunday of May).
+	const MAY_2 = new Date('2027-05-02T12:00:00Z')
+
+	it('sends no Mother’s Day reminder to a banned user', async () => {
+		vi.mocked(sendParentsDayReminderEmail).mockClear()
+		await withRollback(async tx => {
+			const mom = await makeUser(tx, { name: 'Mom' })
+			const active = await makeUser(tx, { name: 'Active' })
+			const banned = await makeUser(tx, { name: 'Banned', banned: true })
+			await tx.insert(userRelationLabels).values([
+				{ userId: active.id, label: 'mother', targetUserId: mom.id },
+				{ userId: banned.id, label: 'mother', targetUserId: mom.id },
+			])
+			const settings = { ...settingsFor('US'), enableMothersDayReminders: true, enableMothersDayReminderEmails: true }
+			const result = await relationshipRemindersImpl({ db: tx, now: MAY_2, settings })
+			expect(result.mothersDayReminders).toBe(1)
+			expect(vi.mocked(sendParentsDayReminderEmail).mock.calls.map(([email]) => email)).toEqual([active.email])
 		})
 	})
 })

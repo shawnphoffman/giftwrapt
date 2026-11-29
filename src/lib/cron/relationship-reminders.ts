@@ -17,7 +17,7 @@
 // (HolidayName/leadDays/people props); Valentine's and Anniversary have
 // their own dedicated templates.
 
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import type { SchemaDatabase } from '@/db'
 import { dependents, userRelationLabels, users } from '@/db/schema'
@@ -155,7 +155,7 @@ async function sendParentLabelReminders(
 		})
 		.from(userRelationLabels)
 		.innerJoin(users, eq(users.id, userRelationLabels.userId))
-		.where(eq(userRelationLabels.label, label))
+		.where(and(eq(userRelationLabels.label, label), eq(users.banned, false)))
 
 	if (rows.length === 0) return 0
 

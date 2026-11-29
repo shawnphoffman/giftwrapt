@@ -306,5 +306,6 @@
 	"settings_profile_birth_day_invalid": "Le jour de naissance doit être compris entre 1 et 31",
 	"settings_profile_birth_year_invalid": "L’année de naissance doit être comprise entre 1900 et l’année en cours",
 	"settings_profile_anniversary_invalid": "La date d’anniversaire de couple doit être valide",
-	"settings_profile_child_partner": "Les comptes enfants ne peuvent pas avoir de partenaire."
+	"settings_profile_child_partner": "Les comptes enfants ne peuvent pas avoir de partenaire.",
+	"settings_profile_partner_unavailable": "Cette personne ne peut pas être choisie comme partenaire."
 }

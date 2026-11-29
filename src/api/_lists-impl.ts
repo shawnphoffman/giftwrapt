@@ -35,6 +35,7 @@ import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { listsCreatedTotal } from '@/lib/observability/metrics'
 import { userHasPendingDeletionClaimOnList } from '@/lib/orphan-claims'
+import { notBanned } from '@/lib/people'
 import { canEditListAsAnyone, canViewList, getViewerAccessLevelForList } from '@/lib/permissions'
 import { filterItemsForRestricted } from '@/lib/restricted-filter'
 import { isListTypeDisabled } from '@/lib/settings'
@@ -1159,7 +1160,7 @@ export async function getPublicListsImpl(viewerUserId: string, dbx: SchemaDataba
 
 	const allUsers = await dbx.query.users.findMany({
 		where: (us, { and: a, ne: n, notInArray: nia }) =>
-			deniedOwnerIds.length > 0 ? a(n(us.id, viewerUserId), nia(us.id, deniedOwnerIds)) : n(us.id, viewerUserId),
+			a(n(us.id, viewerUserId), notBanned(us), deniedOwnerIds.length > 0 ? nia(us.id, deniedOwnerIds) : undefined),
 		columns: {
 			id: true,
 			name: true,

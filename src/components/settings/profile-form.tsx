@@ -202,7 +202,11 @@ export default function ProfileForm({ name, birthMonth, birthDay, birthYear, par
 			const updated = await updateUserProfile({
 				data: updateData,
 			})
-			if (!updated.success) throw new UserFacingError(m.settings_profile_child_partner())
+			if (!updated.success) {
+				throw new UserFacingError(
+					updated.reason === 'partner-unavailable' ? m.settings_profile_partner_unavailable() : m.settings_profile_child_partner()
+				)
+			}
 
 			setSuccess(true)
 			toast.success(m.settings_profile_updated_toast())

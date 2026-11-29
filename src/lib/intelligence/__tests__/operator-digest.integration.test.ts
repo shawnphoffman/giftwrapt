@@ -205,6 +205,19 @@ describe('maybeSendOperatorDigest gating', () => {
 		})
 	})
 
+	it('leaves out banned admins', async () => {
+		await withRollback(async tx => {
+			await makeUser(tx, { role: 'admin', email: 'admin1@test.local' })
+			await makeUser(tx, { role: 'admin', email: 'banned@test.local', banned: true })
+
+			const r = await maybeSendOperatorDigest(settings(), tx as unknown as SchemaDatabase, NOW)
+
+			expect(r.recipients).toBe(1)
+			const [recipients] = mockSend.mock.calls[0]
+			expect([...recipients]).toEqual(['admin1@test.local'])
+		})
+	})
+
 	it('honors the test-recipient override (sends only there)', async () => {
 		await withRollback(async tx => {
 			await makeUser(tx, { role: 'admin', email: 'admin1@test.local' })

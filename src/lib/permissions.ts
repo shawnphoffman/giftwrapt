@@ -13,6 +13,7 @@ import type { SchemaDatabase } from '@/db'
 import { db as defaultDb } from '@/db'
 import { dependentGuardianships, guardianships, listEditors, userRelationships, users } from '@/db/schema'
 import type { AccessLevel } from '@/db/schema/enums'
+import { isUserBanned } from '@/lib/user-ban'
 
 export type CanViewListResult = { ok: true } | { ok: false; reason: 'inactive' | 'private' | 'denied' }
 
@@ -57,6 +58,23 @@ export async function canViewList(
 	}
 
 	if (list.isPrivate) return { ok: false, reason: 'private' }
+
+	// A banned owner is gone for everyone else: their own lists stop
+	// opening, except for their guardians. A dependent's list is about the
+	// dependent, so a banned guardian-creator doesn't hide it.
+	if (!list.subjectDependentId) {
+		const owner = await dbx.query.users.findFirst({
+			where: eq(users.id, list.ownerId),
+			columns: { banned: true, banExpires: true },
+		})
+		if (owner && isUserBanned(owner)) {
+			const guardian = await dbx.query.guardianships.findFirst({
+				where: and(eq(guardianships.parentUserId, viewerId), eq(guardianships.childUserId, list.ownerId)),
+				columns: { parentUserId: true },
+			})
+			if (!guardian) return { ok: false, reason: 'denied' }
+		}
+	}
 
 	// Explicit deny from any owning user wins over any default "yes".
 	// For dependent-subject lists, the dependent's privacy inherits from

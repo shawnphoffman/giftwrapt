@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { db, type SchemaDatabase } from '@/db'
 import { dependentGuardianships, dependents, giftedItems, items, lists, users } from '@/db/schema'
 import type { BirthMonth } from '@/db/schema/enums'
+import { notBanned } from '@/lib/people'
 
 // ===============================
 // Public types
@@ -198,7 +199,7 @@ export async function createDependentImpl(args: {
 
 	const guardianIds = Array.from(new Set(input.guardianIds))
 	const guardians = await dbx.query.users.findMany({
-		where: inArray(users.id, guardianIds),
+		where: and(inArray(users.id, guardianIds), notBanned()),
 		columns: { id: true, role: true },
 	})
 	if (guardians.length !== guardianIds.length) return { kind: 'error', reason: 'guardian-not-found' }
@@ -314,7 +315,7 @@ export async function addGuardianImpl(args: {
 	if (!row) return { kind: 'error', reason: 'not-found' }
 
 	const target = await dbx.query.users.findFirst({
-		where: eq(users.id, input.userId),
+		where: and(eq(users.id, input.userId), notBanned()),
 		columns: { id: true, role: true },
 	})
 	if (!target) return { kind: 'error', reason: 'guardian-not-found' }

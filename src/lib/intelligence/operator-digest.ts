@@ -280,7 +280,10 @@ export async function resolveDigestRecipients(settings: AppSettings, dbx: Schema
 }
 
 export async function listAdminEmails(dbx: SchemaDatabase = db): Promise<Array<string>> {
-	const adminRows = await dbx.select({ email: users.email }).from(users).where(eq(users.role, 'admin'))
+	const adminRows = await dbx
+		.select({ email: users.email })
+		.from(users)
+		.where(and(eq(users.role, 'admin'), eq(users.banned, false)))
 	return adminRows.map(r => r.email).filter(Boolean)
 }
 

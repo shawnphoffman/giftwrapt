@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { users } from '@/db/schema'
-import { applyPartnerAndAnniversary, ChildPartnerError } from '@/lib/partner-update'
+import { applyPartnerAndAnniversary, BannedPartnerError, ChildPartnerError } from '@/lib/partner-update'
 
 async function readPair(tx: Parameters<Parameters<typeof withRollback>[0]>[0], aId: string, bId: string) {
 	const rows = await tx.select().from(users).where(eq(users.id, aId))
@@ -42,6 +42,32 @@ describe('applyPartnerAndAnniversary', () => {
 			await expect(
 				applyPartnerAndAnniversary(tx, { userId: child.id, currentPartnerId: null, newPartnerId: adult.id, newAnniversary: undefined })
 			).rejects.toBeInstanceOf(ChildPartnerError)
+		})
+	})
+
+	it('rejects a banned account as a new partner, with no partial write', async () => {
+		await withRollback(async tx => {
+			const adult = await makeUser(tx)
+			const banned = await makeUser(tx, { banned: true })
+			await expect(
+				applyPartnerAndAnniversary(tx, { userId: adult.id, currentPartnerId: null, newPartnerId: banned.id, newAnniversary: undefined })
+			).rejects.toBeInstanceOf(BannedPartnerError)
+			const rows = await tx.select().from(users).where(eq(users.id, banned.id))
+			expect(rows[0].partnerId).toBeNull()
+		})
+	})
+
+	it('lets a user re-save a partner who was banned after they paired', async () => {
+		await withRollback(async tx => {
+			const adult = await makeUser(tx)
+			const banned = await makeUser(tx, { banned: true, partnerId: adult.id })
+			const { selfUpdates } = await applyPartnerAndAnniversary(tx, {
+				userId: adult.id,
+				currentPartnerId: banned.id,
+				newPartnerId: banned.id,
+				newAnniversary: undefined,
+			})
+			expect(selfUpdates.partnerId).toBe(banned.id)
 		})
 	})
 

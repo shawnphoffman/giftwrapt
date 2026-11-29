@@ -6,6 +6,7 @@ import { db, type SchemaDatabase } from '@/db'
 import type { BirthMonth } from '@/db/schema'
 import { accessLevelEnumValues, guardianships, listEditors, userRelationships, users } from '@/db/schema'
 import type { AccessLevel } from '@/db/schema/enums'
+import { notBanned } from '@/lib/people'
 
 export type RelationshipRow = {
 	id: string
@@ -81,7 +82,7 @@ async function getCannotBeRestrictedSet(dbx: SchemaDatabase, currentUserId: stri
 export async function getUsersWithRelationshipsImpl(currentUserId: string): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		db.query.users.findMany({
-			where: (us, { ne }) => ne(us.id, currentUserId),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		db.query.userRelationships.findMany({
@@ -114,7 +115,7 @@ export async function getUsersWithRelationshipsImpl(currentUserId: string): Prom
 export async function getOwnersWithRelationshipsForMeImpl(currentUserId: string): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		db.query.users.findMany({
-			where: (us, { ne }) => ne(us.id, currentUserId),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		db.query.userRelationships.findMany({
@@ -190,7 +191,7 @@ export async function getMyPeopleImpl(dbx: SchemaDatabase, currentUserId: string
 	const myPartnerId = me?.partnerId ?? null
 
 	const allUsers = await dbx.query.users.findMany({
-		where: (us, { ne }) => ne(us.id, currentUserId),
+		where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
 		orderBy: [asc(users.name), asc(users.email)],
 	})
 

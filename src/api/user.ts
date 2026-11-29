@@ -12,7 +12,8 @@ import { env } from '@/env'
 import { auth } from '@/lib/auth'
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from '@/lib/i18n/locales'
 import { createLogger, loggingMiddleware } from '@/lib/logger'
-import { applyPartnerAndAnniversary, ChildPartnerError } from '@/lib/partner-update'
+import { applyPartnerAndAnniversary, BannedPartnerError, ChildPartnerError } from '@/lib/partner-update'
+import { notBanned } from '@/lib/people'
 import { LIMITS } from '@/lib/validation/limits'
 import { authMiddleware } from '@/middleware/auth'
 import { revokeAllDevicesImpl } from '@/server/mobile-api/devices'
@@ -46,7 +47,7 @@ export const getPotentialPartners = createServerFn({
 
 		// Fetch all non-child users except current user
 		const potentialPartners = await db.query.users.findMany({
-			where: and(ne(users.id, currentUserId), ne(users.role, 'child')),
+			where: and(ne(users.id, currentUserId), ne(users.role, 'child'), notBanned()),
 			orderBy: [asc(users.name), asc(users.email)],
 			columns: {
 				id: true,
@@ -78,7 +79,7 @@ export const getGiftIdeasRecipients = createServerFn({
 		const blockedOwnerIds = blockers.map(b => b.ownerUserId)
 
 		const recipients = await db.query.users.findMany({
-			where: and(ne(users.id, currentUserId), blockedOwnerIds.length > 0 ? notInArray(users.id, blockedOwnerIds) : undefined),
+			where: and(ne(users.id, currentUserId), notBanned(), blockedOwnerIds.length > 0 ? notInArray(users.id, blockedOwnerIds) : undefined),
 			orderBy: [asc(users.name), asc(users.email)],
 			columns: {
 				id: true,
@@ -159,6 +160,7 @@ export const updateUserProfile = createServerFn({
 			})
 		} catch (err) {
 			if (err instanceof ChildPartnerError) return { success: false as const, reason: 'child-partner' as const }
+			if (err instanceof BannedPartnerError) return { success: false as const, reason: 'partner-unavailable' as const }
 			throw err
 		}
 

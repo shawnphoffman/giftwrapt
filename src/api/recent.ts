@@ -9,6 +9,7 @@ import type { ListType, Priority } from '@/db/schema/enums'
 import { refreshMentionNames } from '@/lib/comment-mentions-server'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { loggingMiddleware } from '@/lib/logger'
+import { notBanned } from '@/lib/people'
 import { filterItemsForRestricted } from '@/lib/restricted-filter'
 import { presetCutoff, type TimeframeValue } from '@/lib/timeframe'
 import { authMiddleware } from '@/middleware/auth'
@@ -166,7 +167,12 @@ export const getRecentItems = createServerFn({ method: 'GET' })
 			.innerJoin(users, eq(users.id, lists.ownerId))
 			.leftJoin(sql`dependents as subject_dep`, sql`subject_dep.id = ${lists.subjectDependentId}`)
 			.where(
-				and(visibleItemsWhere('visible'), ...createdAtWithin(items.createdAt, data.timeframe), notInArray(lists.ownerId, deniedOwners))
+				and(
+					visibleItemsWhere('visible'),
+					...createdAtWithin(items.createdAt, data.timeframe),
+					notInArray(lists.ownerId, deniedOwners),
+					notBanned()
+				)
 			)
 			.orderBy(desc(items.createdAt))
 			.limit(50)
@@ -295,7 +301,7 @@ export const getRecentConversations = createServerFn({ method: 'GET' })
 			.innerJoin(lists, eq(lists.id, items.listId))
 			.innerJoin(users, eq(users.id, lists.ownerId))
 			.leftJoin(sql`dependents as subject_dep`, sql`subject_dep.id = ${lists.subjectDependentId}`)
-			.where(inArray(items.id, itemIds))
+			.where(and(inArray(items.id, itemIds), notBanned()))
 
 		const itemRows = await dropItemsHiddenFromRestricted(itemRowsRaw, viewerId, await restrictedCtxPromise)
 

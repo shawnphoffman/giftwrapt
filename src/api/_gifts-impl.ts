@@ -15,7 +15,9 @@ import { computeRemainingClaimableQuantity } from '@/lib/gifts'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { claimsCreatedTotal, claimsDeletedTotal } from '@/lib/observability/metrics'
+import { notBanned } from '@/lib/people'
 import { canViewList } from '@/lib/permissions'
+import { isUserBanned } from '@/lib/user-ban'
 import { LIMITS } from '@/lib/validation/limits'
 
 // ===============================
@@ -464,10 +466,11 @@ async function blockedCoGifterIds(
 	// Symmetric partner: a candidate who names the primary as their partner.
 	if (candidateIds.length > 0) {
 		const rows = await dbx
-			.select({ id: users.id, partnerId: users.partnerId })
+			.select({ id: users.id, partnerId: users.partnerId, banned: users.banned, banExpires: users.banExpires })
 			.from(users)
 			.where(inArray(users.id, candidateIds as Array<string>))
-		for (const r of rows) if (r.partnerId === primaryId) blocked.add(r.id)
+		// A banned account can't be added to a claim either.
+		for (const r of rows) if (r.partnerId === primaryId || isUserBanned(r)) blocked.add(r.id)
 	}
 	return blocked
 }
@@ -493,7 +496,7 @@ export async function getAddableCoGiftersImpl(args: {
 	return dbx
 		.select({ id: users.id, name: users.name, email: users.email })
 		.from(users)
-		.where(and(ne(users.role, 'child'), notInArray(users.id, Array.from(blocked))))
+		.where(and(ne(users.role, 'child'), notInArray(users.id, Array.from(blocked)), notBanned()))
 		.orderBy(asc(users.name), asc(users.email))
 }
 

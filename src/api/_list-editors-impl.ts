@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { db, type SchemaDatabase } from '@/db'
 import { listEditors, lists, userRelationships, users } from '@/db/schema'
 import type { Role } from '@/db/schema/enums'
+import { notBanned } from '@/lib/people'
+import { isUserBanned } from '@/lib/user-ban'
 
 // ===============================
 // Public types
@@ -102,9 +104,10 @@ export async function addListEditorImpl(args: {
 
 	const targetUser = await dbx.query.users.findFirst({
 		where: eq(users.id, data.userId),
-		columns: { id: true, name: true, email: true, image: true, role: true },
+		columns: { id: true, name: true, email: true, image: true, role: true, banned: true, banExpires: true },
 	})
-	if (!targetUser) return { kind: 'error', reason: 'user-not-found' }
+	// A banned account is gone for everyone else, so it reads as not found.
+	if (!targetUser || isUserBanned(targetUser)) return { kind: 'error', reason: 'user-not-found' }
 	if (targetUser.role === 'child') return { kind: 'error', reason: 'user-is-child' }
 
 	// Restricted users can never appear in listEditors for the same owner.
@@ -179,7 +182,7 @@ export async function getAddableEditorsImpl(args: {
 	const excludedIds = Array.from(new Set([...existing.map(e => e.userId), ...blocked.map(d => d.viewerUserId)]))
 
 	const rows = await dbx.query.users.findMany({
-		where: excludedIds.length > 0 ? and(ne(users.id, ownerId), notInArray(users.id, excludedIds)) : ne(users.id, ownerId),
+		where: and(ne(users.id, ownerId), notBanned(), excludedIds.length > 0 ? notInArray(users.id, excludedIds) : undefined),
 		columns: { id: true, name: true, email: true, image: true, role: true },
 		orderBy: [asc(users.name), asc(users.email)],
 	})
