@@ -263,6 +263,29 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # Closes the issues a release ships: every commit in it with a
+  # `Closes-on-release: #N` trailer gets a "Released in vX" comment and its
+  # issue closed. GitHub's own keywords (Fixes, Closes) would close the issue
+  # on the push to main instead, before the fix is installable. Full history
+  # is fetched so the script can find the previous tag.
+  close-released-issues:
+    needs: release-please
+    if: ${{ !cancelled() && needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Close released issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/close-released-issues.sh "${{ needs.release-please.outputs.tag_name }}"
+
   # The docs site (shawnphoffman/giftwrapt-docs) renders its version history
   # from this repo's GitHub Releases, resolved at build time by
   # starlight-changelogs. Vercel only rebuilds it on pushes to the docs repo,
