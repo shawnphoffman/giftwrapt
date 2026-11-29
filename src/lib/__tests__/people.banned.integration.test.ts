@@ -15,12 +15,15 @@ import { withRollback } from '@test/integration/setup'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
+import { createItemCommentImpl } from '@/api/_comments-impl'
 import { addGuardianImpl } from '@/api/_dependents-impl'
 import { getAddableCoGiftersImpl, updateCoGiftersImpl } from '@/api/_gifts-impl'
+import { claimItemGiftImpl } from '@/api/_gifts-impl'
+import { createListAddonImpl } from '@/api/_list-addons-impl'
 import { addListEditorImpl, getAddableEditorsImpl } from '@/api/_list-editors-impl'
 import { getPublicListsImpl } from '@/api/_lists-impl'
-import { getMyPeopleImpl } from '@/api/_permissions-impl'
-import { users } from '@/db/schema'
+import { getMyPeopleImpl, getOwnersWithRelationshipsForMeImpl, getUsersWithRelationshipsImpl } from '@/api/_permissions-impl'
+import { giftedItems, users } from '@/db/schema'
 import { canViewList } from '@/lib/permissions'
 
 describe('banned accounts: feeds and pickers', () => {
@@ -42,7 +45,7 @@ describe('banned accounts: feeds and pickers', () => {
 		})
 	})
 
-	it('brings the person back once a ban with an expiry has passed', async () => {
+	it('keeps a banned person out whatever expiry is on the row', async () => {
 		await withRollback(async tx => {
 			const viewer = await makeUser(tx)
 			const lapsed = await makeUser(tx, { banned: true })
@@ -52,8 +55,22 @@ describe('banned accounts: feeds and pickers', () => {
 				.where(eq(users.id, lapsed.id))
 			const list = await makeList(tx, { ownerId: lapsed.id })
 
-			expect((await getPublicListsImpl(viewer.id, tx)).map(u => u.id)).toContain(lapsed.id)
-			expect((await canViewList(viewer.id, list, tx)).ok).toBe(true)
+			expect((await getPublicListsImpl(viewer.id, tx)).map(u => u.id)).not.toContain(lapsed.id)
+			expect((await canViewList(viewer.id, list, tx)).ok).toBe(false)
+		})
+	})
+
+	it('leaves a banned person out of both permissions settings lists', async () => {
+		await withRollback(async tx => {
+			const viewer = await makeUser(tx)
+			const active = await makeUser(tx)
+			const banned = await makeUser(tx, { banned: true })
+
+			for (const rows of [await getUsersWithRelationshipsImpl(viewer.id, tx), await getOwnersWithRelationshipsForMeImpl(viewer.id, tx)]) {
+				const ids = rows.map(r => r.id)
+				expect(ids).toContain(active.id)
+				expect(ids).not.toContain(banned.id)
+			}
 		})
 	})
 
@@ -104,6 +121,34 @@ describe('banned accounts: feeds and pickers', () => {
 
 			const result = await addGuardianImpl({ input: { dependentId: dependent.id, userId: banned.id }, dbx: tx })
 			expect(result).toEqual({ kind: 'error', reason: 'guardian-not-found' })
+		})
+	})
+})
+
+describe('banned accounts: existing data and new actions', () => {
+	it('keeps existing claims but refuses a new claim, off-list gift or comment on their list', async () => {
+		await withRollback(async tx => {
+			const banned = await makeUser(tx, { banned: true })
+			const earlier = await makeUser(tx)
+			const gifter = await makeUser(tx)
+			const list = await makeList(tx, { ownerId: banned.id })
+			const claimed = await makeItem(tx, { listId: list.id })
+			const open = await makeItem(tx, { listId: list.id })
+			const existing = await makeGiftedItem(tx, { itemId: claimed.id, gifterId: earlier.id })
+
+			const claim = await claimItemGiftImpl({ gifterId: gifter.id, input: { itemId: open.id, quantity: 1, totalCost: undefined }, dbx: tx })
+			expect(claim.kind).toBe('error')
+			const addon = await createListAddonImpl({
+				userId: gifter.id,
+				input: { listId: list.id, description: 'Socks', totalCost: undefined },
+				dbx: tx,
+			})
+			expect(addon.kind).toBe('error')
+			const comment = await createItemCommentImpl({ userId: gifter.id, input: { itemId: open.id, comment: 'hi' }, dbx: tx })
+			expect(comment.kind).toBe('error')
+
+			const rows = await tx.select().from(giftedItems).where(eq(giftedItems.id, existing.id))
+			expect(rows).toHaveLength(1)
 		})
 	})
 })

@@ -79,13 +79,13 @@ async function getCannotBeRestrictedSet(dbx: SchemaDatabase, currentUserId: stri
 	return out
 }
 
-export async function getUsersWithRelationshipsImpl(currentUserId: string): Promise<Array<RelationshipRow>> {
+export async function getUsersWithRelationshipsImpl(currentUserId: string, dbx: SchemaDatabase = db): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
-		db.query.users.findMany({
+		dbx.query.users.findMany({
 			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
-		db.query.userRelationships.findMany({
+		dbx.query.userRelationships.findMany({
 			where: (rel, ops) => ops.eq(rel.ownerUserId, currentUserId),
 		}),
 	])
@@ -93,8 +93,8 @@ export async function getUsersWithRelationshipsImpl(currentUserId: string): Prom
 	const map = new Map(relationships.map(rel => [rel.viewerUserId, rel]))
 	const userIds = allUsers.map(u => u.id)
 	const [cannotBeRestricted, myGuardians] = await Promise.all([
-		getCannotBeRestrictedSet(db, currentUserId, userIds),
-		getGuardianIdsOf(db, currentUserId, userIds),
+		getCannotBeRestrictedSet(dbx, currentUserId, userIds),
+		getGuardianIdsOf(dbx, currentUserId, userIds),
 	])
 
 	return allUsers.map(user => {
@@ -112,13 +112,16 @@ export async function getUsersWithRelationshipsImpl(currentUserId: string): Prom
 	})
 }
 
-export async function getOwnersWithRelationshipsForMeImpl(currentUserId: string): Promise<Array<RelationshipRow>> {
+export async function getOwnersWithRelationshipsForMeImpl(
+	currentUserId: string,
+	dbx: SchemaDatabase = db
+): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
-		db.query.users.findMany({
+		dbx.query.users.findMany({
 			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
-		db.query.userRelationships.findMany({
+		dbx.query.userRelationships.findMany({
 			where: (rel, ops) => ops.eq(rel.viewerUserId, currentUserId),
 		}),
 	])
@@ -126,8 +129,8 @@ export async function getOwnersWithRelationshipsForMeImpl(currentUserId: string)
 	const map = new Map(relationships.map(rel => [rel.ownerUserId, rel]))
 	const userIds = allUsers.map(u => u.id)
 	const [cannotBeRestricted, myGuardians] = await Promise.all([
-		getCannotBeRestrictedSet(db, currentUserId, userIds),
-		getGuardianIdsOf(db, currentUserId, userIds),
+		getCannotBeRestrictedSet(dbx, currentUserId, userIds),
+		getGuardianIdsOf(dbx, currentUserId, userIds),
 	])
 
 	return allUsers.map(user => {

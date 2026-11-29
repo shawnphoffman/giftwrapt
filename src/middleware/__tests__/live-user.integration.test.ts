@@ -29,14 +29,14 @@ describe('checkLiveUser', () => {
 		})
 	})
 
-	it('is live again once a timed ban has expired', async () => {
+	it('stays banned whatever expiry is on the row: nobody is unbanned automatically', async () => {
 		await withRollback(async tx => {
 			const user = await makeUser(tx)
 			await tx
 				.update(users)
 				.set({ banned: true, banExpires: new Date('2026-01-01T00:00:00Z') })
 				.where(eq(users.id, user.id))
-			expect(await checkLiveUser(user.id, tx, new Date('2026-10-02T00:00:00Z'))).toBe('live')
+			expect(await checkLiveUser(user.id, tx)).toBe('banned')
 		})
 	})
 })

@@ -4,9 +4,9 @@
 // inside its cookieCache window and a mobile apiKey both keep working unless
 // each guard checks the row itself.
 //
-// A ban with no expiry is permanent; one with an expiry lifts itself once
-// `banExpires` has passed, matching better-auth's own sign-in check.
-export function isUserBanned(user: { banned: boolean | null; banExpires: Date | null }, now: Date = new Date()): boolean {
-	if (!user.banned) return false
-	return !user.banExpires || user.banExpires.getTime() > now.getTime()
+// A ban lasts until an admin lifts it. better-auth has a `banExpires` column
+// for timed bans, but the app never sets one and never reads it: nobody is
+// unbanned automatically. `notBanned()` in people.ts is the SQL twin.
+export function isUserBanned(user: { banned: boolean | null }): boolean {
+	return user.banned === true
 }

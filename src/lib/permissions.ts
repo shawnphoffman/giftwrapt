@@ -65,7 +65,7 @@ export async function canViewList(
 	if (!list.subjectDependentId) {
 		const owner = await dbx.query.users.findFirst({
 			where: eq(users.id, list.ownerId),
-			columns: { banned: true, banExpires: true },
+			columns: { banned: true },
 		})
 		if (owner && isUserBanned(owner)) {
 			const guardian = await dbx.query.guardianships.findFirst({

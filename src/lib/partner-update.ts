@@ -75,7 +75,7 @@ export async function applyPartnerAndAnniversary(tx: Tx, input: PartnerUpdateInp
 				tx.query.users.findFirst({ where: eq(users.id, userId), columns: { role: true } }),
 				tx.query.users.findFirst({
 					where: eq(users.id, newPartnerId),
-					columns: { role: true, partnerId: true, banned: true, banExpires: true },
+					columns: { role: true, partnerId: true, banned: true },
 				}),
 			])
 			if (self?.role === 'child' || newPartner?.role === 'child') {

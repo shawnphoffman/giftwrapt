@@ -64,7 +64,7 @@ export async function resolveMcpActor(headers: Headers, dbx: SchemaDatabase = db
 		columns: { id: true, role: true, banned: true, banExpires: true },
 	})
 	if (!user) return { ok: false, reason: 'user-not-found' }
-	if (isUserBanned(user, now)) return { ok: false, reason: 'banned' }
+	if (isUserBanned(user)) return { ok: false, reason: 'banned' }
 	// Settled in plan 20 (F8): a child account cannot drive an AI assistant.
 	if (user.role === 'child') return { ok: false, reason: 'child-not-allowed' }
 

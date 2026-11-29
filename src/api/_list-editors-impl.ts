@@ -104,7 +104,7 @@ export async function addListEditorImpl(args: {
 
 	const targetUser = await dbx.query.users.findFirst({
 		where: eq(users.id, data.userId),
-		columns: { id: true, name: true, email: true, image: true, role: true, banned: true, banExpires: true },
+		columns: { id: true, name: true, email: true, image: true, role: true, banned: true },
 	})
 	// A banned account is gone for everyone else, so it reads as not found.
 	if (!targetUser || isUserBanned(targetUser)) return { kind: 'error', reason: 'user-not-found' }

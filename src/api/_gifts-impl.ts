@@ -466,7 +466,7 @@ async function blockedCoGifterIds(
 	// Symmetric partner: a candidate who names the primary as their partner.
 	if (candidateIds.length > 0) {
 		const rows = await dbx
-			.select({ id: users.id, partnerId: users.partnerId, banned: users.banned, banExpires: users.banExpires })
+			.select({ id: users.id, partnerId: users.partnerId, banned: users.banned })
 			.from(users)
 			.where(inArray(users.id, candidateIds as Array<string>))
 		// A banned account can't be added to a claim either.

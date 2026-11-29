@@ -73,13 +73,13 @@ const liveUserCache = new Map<string, number>()
 
 export type LiveUserStatus = 'live' | 'missing' | 'banned'
 
-export async function checkLiveUser(userId: string, dbx: SchemaDatabase = db, now: Date = new Date()): Promise<LiveUserStatus> {
+export async function checkLiveUser(userId: string, dbx: SchemaDatabase = db): Promise<LiveUserStatus> {
 	const row = await dbx.query.users.findFirst({
 		where: eq(users.id, userId),
-		columns: { id: true, banned: true, banExpires: true },
+		columns: { id: true, banned: true },
 	})
 	if (!row) return 'missing'
-	if (isUserBanned(row, now)) return 'banned'
+	if (isUserBanned(row)) return 'banned'
 	return 'live'
 }
 
