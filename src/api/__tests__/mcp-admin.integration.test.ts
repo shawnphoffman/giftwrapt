@@ -71,8 +71,12 @@ describe('MCP admin and connected-apps impls', () => {
 			const claude = clients.find(c => c.clientId === 'cid-claude')!
 			expect(claude.activeGrants).toBe(2)
 			expect(claude.activeUsers).toBe(2)
+			// Bob's expired token does not matter: he still has an active one.
+			expect(claude.users.map(u => u.name)).toEqual(['Alice', 'Bob'])
+			expect(claude.users.find(u => u.name === 'Bob')!.email).toBe('bob@test.local')
 			const cursor = clients.find(c => c.clientId === 'cid-cursor')!
 			expect(cursor.activeGrants).toBe(1)
+			expect(cursor.users.map(u => u.name)).toEqual(['Alice'])
 
 			// Expired refresh windows are not "active connections".
 			const grants = await listOauthGrantsImpl({ now }, tx)

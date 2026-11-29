@@ -349,6 +349,7 @@
 	"admin_settings_mcp_grants_revoke_label": "Révoquer la connexion",
 	"admin_settings_mcp_clients_empty": "Aucun client IA ne s’est encore enregistré. Ils apparaissent ici la première fois que quelqu’un en connecte un.",
 	"admin_settings_mcp_clients_users_column": "Utilisateurs",
+	"admin_settings_mcp_clients_more_users": "+{count} autres",
 	"admin_settings_mcp_clients_grants_column": "Autorisations",
 	"admin_settings_mcp_clients_registered_column": "Enregistrement",
 	"admin_settings_mcp_clients_disabled_badge": "Désactivé",

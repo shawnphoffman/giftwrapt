@@ -16,6 +16,9 @@ export type McpClientsTableProps = {
 	busyClientId?: string | null
 }
 
+/** Names shown per client before the rest collapse into "+N more". */
+const VISIBLE_USERS = 3
+
 /**
  * Registered OAuth clients (one row per app install that registered
  * itself through dynamic client registration). Disable stops new
@@ -30,7 +33,7 @@ export function McpClientsTable({ clients, onToggleDisabled, onDelete, busyClien
 			<TableHeader>
 				<TableRow>
 					<TableHead>{m.admin_settings_mcp_client_column()}</TableHead>
-					<TableHead className="text-right">{m.admin_settings_mcp_clients_users_column()}</TableHead>
+					<TableHead>{m.admin_settings_mcp_clients_users_column()}</TableHead>
 					<TableHead className="text-right">{m.admin_settings_mcp_clients_grants_column()}</TableHead>
 					<TableHead>{m.admin_settings_mcp_last_used_column()}</TableHead>
 					<TableHead>{m.admin_settings_mcp_clients_registered_column()}</TableHead>
@@ -49,7 +52,9 @@ export function McpClientsTable({ clients, onToggleDisabled, onDelete, busyClien
 								</div>
 								<code className="font-mono text-2xs text-muted-foreground">{client.clientId.slice(0, 12)}…</code>
 							</TableCell>
-							<TableCell className="text-right tabular-nums">{client.activeUsers}</TableCell>
+							<TableCell>
+								<ClientUsers users={client.users} />
+							</TableCell>
 							<TableCell className="text-right tabular-nums">{client.activeGrants}</TableCell>
 							<TableCell className="text-muted-foreground">{formatRelative(client.lastUsedAt)}</TableCell>
 							<TableCell className="text-muted-foreground">{formatRelative(client.createdAt)}</TableCell>
@@ -83,5 +88,27 @@ export function McpClientsTable({ clients, onToggleDisabled, onDelete, busyClien
 				})}
 			</TableBody>
 		</Table>
+	)
+}
+
+function ClientUsers({ users }: { users: OauthClientRow['users'] }) {
+	if (users.length === 0) {
+		return <span className="text-muted-foreground tabular-nums">0</span>
+	}
+	const shown = users.slice(0, VISIBLE_USERS)
+	const hidden = users.slice(VISIBLE_USERS)
+	return (
+		<ul className="space-y-0.5">
+			{shown.map(user => (
+				<li key={user.id} className="max-w-32 truncate" title={user.email}>
+					{user.name || user.email}
+				</li>
+			))}
+			{hidden.length > 0 ? (
+				<li className="text-xs text-muted-foreground" title={hidden.map(u => u.name || u.email).join(', ')}>
+					{m.admin_settings_mcp_clients_more_users({ count: hidden.length })}
+				</li>
+			) : null}
+		</ul>
 	)
 }

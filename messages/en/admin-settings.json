@@ -349,6 +349,7 @@
 	"admin_settings_mcp_grants_revoke_label": "Revoke connection",
 	"admin_settings_mcp_clients_empty": "No AI clients have registered yet. They appear here the first time someone connects one.",
 	"admin_settings_mcp_clients_users_column": "Users",
+	"admin_settings_mcp_clients_more_users": "+{count} more",
 	"admin_settings_mcp_clients_grants_column": "Grants",
 	"admin_settings_mcp_clients_registered_column": "Registered",
 	"admin_settings_mcp_clients_disabled_badge": "Disabled",

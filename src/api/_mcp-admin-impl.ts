@@ -19,7 +19,15 @@ export type OauthClientRow = {
 	activeGrants: number
 	/** Distinct users behind those tokens. */
 	activeUsers: number
+	/** Who those users are, sorted by name. */
+	users: Array<OauthClientUser>
 	lastUsedAt: string | null
+}
+
+export type OauthClientUser = {
+	id: string
+	name: string | null
+	email: string
 }
 
 export type OauthGrantRow = {
@@ -72,6 +80,19 @@ export async function listOauthClientsImpl(dbx: SchemaDatabase = db, now: Date =
 		.leftJoin(oauthAccessToken, eq(oauthAccessToken.clientId, oauthApplication.clientId))
 		.groupBy(oauthApplication.id)
 		.orderBy(desc(oauthApplication.createdAt))
+	// Same "active" rule as the counts above: refresh window still open.
+	const userRows = await dbx
+		.selectDistinct({ clientId: oauthAccessToken.clientId, id: users.id, name: users.name, email: users.email })
+		.from(oauthAccessToken)
+		.innerJoin(users, eq(users.id, oauthAccessToken.userId))
+		.where(gt(oauthAccessToken.refreshTokenExpiresAt, now))
+		.orderBy(users.name, users.email)
+	const usersByClient = new Map<string, Array<OauthClientUser>>()
+	for (const u of userRows) {
+		const list = usersByClient.get(u.clientId) ?? []
+		list.push({ id: u.id, name: u.name, email: u.email })
+		usersByClient.set(u.clientId, list)
+	}
 	return rows.map(r => ({
 		id: r.id,
 		clientId: r.clientId,
@@ -80,6 +101,7 @@ export async function listOauthClientsImpl(dbx: SchemaDatabase = db, now: Date =
 		disabled: r.disabled,
 		activeGrants: Number(r.activeGrants),
 		activeUsers: Number(r.activeUsers),
+		users: usersByClient.get(r.clientId) ?? [],
 		lastUsedAt: iso(r.lastUsedAt),
 	}))
 }
