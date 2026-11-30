@@ -15,7 +15,7 @@ import { computeRemainingClaimableQuantity } from '@/lib/gifts'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { claimsCreatedTotal, claimsDeletedTotal } from '@/lib/observability/metrics'
-import { notBanned } from '@/lib/people'
+import { notBanned, ownersHidingFrom } from '@/lib/people'
 import { canViewList } from '@/lib/permissions'
 import { isUserBanned } from '@/lib/user-ban'
 import { LIMITS } from '@/lib/validation/limits'
@@ -466,11 +466,10 @@ async function blockedCoGifterIds(
 	// Symmetric partner: a candidate who names the primary as their partner.
 	if (candidateIds.length > 0) {
 		const rows = await dbx
-			.select({ id: users.id, partnerId: users.partnerId, banned: users.banned })
+			.select({ id: users.id, partnerId: users.partnerId })
 			.from(users)
 			.where(inArray(users.id, candidateIds as Array<string>))
-		// A banned account can't be added to a claim either.
-		for (const r of rows) if (r.partnerId === primaryId || isUserBanned(r)) blocked.add(r.id)
+		for (const r of rows) if (r.partnerId === primaryId) blocked.add(r.id)
 	}
 	return blocked
 }
@@ -492,6 +491,8 @@ export async function getAddableCoGiftersImpl(args: {
 
 	const blocked = await blockedCoGifterIds(callerId, gift.itemId, [], dbx)
 	for (const id of gift.additionalGifterIds ?? []) blocked.add(id)
+	// People who set the caller to `none` are gone for the caller.
+	for (const id of await ownersHidingFrom(callerId, dbx)) blocked.add(id)
 
 	return dbx
 		.select({ id: users.id, name: users.name, email: users.email })
@@ -509,7 +510,7 @@ export async function updateCoGiftersImpl(args: {
 
 	const gift = await dbx.query.giftedItems.findFirst({
 		where: eq(giftedItems.id, data.giftId),
-		columns: { id: true, gifterId: true, itemId: true },
+		columns: { id: true, gifterId: true, itemId: true, additionalGifterIds: true },
 	})
 	if (!gift) return { kind: 'error', reason: 'not-found' }
 	if (gift.gifterId !== gifterId) return { kind: 'error', reason: 'not-yours' }
@@ -519,6 +520,17 @@ export async function updateCoGiftersImpl(args: {
 	if (data.additionalGifterIds.length > 0) {
 		const blocked = await blockedCoGifterIds(gifterId, gift.itemId, data.additionalGifterIds, dbx)
 		if (data.additionalGifterIds.some(id => blocked.has(id))) return { kind: 'error', reason: 'not-allowed' }
+
+		// Someone the gifter can't see (banned, or has set the gifter to `none`)
+		// can't be newly added. A co-gifter already on the claim stays until
+		// removed, so resending the same list keeps working.
+		const already = new Set(gift.additionalGifterIds ?? [])
+		const added = data.additionalGifterIds.filter(id => !already.has(id))
+		if (added.length > 0) {
+			const hidden = new Set(await ownersHidingFrom(gifterId, dbx))
+			const addedRows = await dbx.select({ id: users.id, banned: users.banned }).from(users).where(inArray(users.id, added))
+			if (addedRows.some(r => isUserBanned(r) || hidden.has(r.id))) return { kind: 'error', reason: 'not-allowed' }
+		}
 	}
 
 	const ids = data.additionalGifterIds.length > 0 ? data.additionalGifterIds : null

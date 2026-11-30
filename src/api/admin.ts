@@ -154,6 +154,7 @@ export const updateUserPartner = createServerFn({
 		const me = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { partnerId: true } })
 		await db.transaction(async tx => {
 			const { selfUpdates } = await applyPartnerAndAnniversary(tx, {
+				actingAsAdmin: true,
 				userId,
 				currentPartnerId: me?.partnerId ?? null,
 				newPartnerId: partnerId,
@@ -262,6 +263,7 @@ export const updateUserAsAdmin = createServerFn({
 
 		await db.transaction(async tx => {
 			const { selfUpdates } = await applyPartnerAndAnniversary(tx, {
+				actingAsAdmin: true,
 				userId,
 				currentPartnerId,
 				newPartnerId,
@@ -475,7 +477,7 @@ export const removeRelationLabelForUserAsAdmin = createServerFn({ method: 'POST'
 export const getUserRelationshipsAsAdmin = createServerFn({ method: 'GET' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
 	.inputValidator((data: { userId: string }) => data)
-	.handler(({ data }): Promise<Array<RelationshipRow>> => getUsersWithRelationshipsImpl(data.userId, db, { includeBanned: true }))
+	.handler(({ data }): Promise<Array<RelationshipRow>> => getUsersWithRelationshipsImpl(data.userId, db, { forAdmin: true }))
 
 export const upsertUserRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
@@ -495,7 +497,7 @@ export const upsertUserRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 export const getOwnerRelationshipsForUserAsAdmin = createServerFn({ method: 'GET' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])
 	.inputValidator((data: { userId: string }) => data)
-	.handler(({ data }): Promise<Array<RelationshipRow>> => getOwnersWithRelationshipsForMeImpl(data.userId, db, { includeBanned: true }))
+	.handler(({ data }): Promise<Array<RelationshipRow>> => getOwnersWithRelationshipsForMeImpl(data.userId, db, { forAdmin: true }))
 
 export const upsertViewerRelationshipsAsAdmin = createServerFn({ method: 'POST' })
 	.middleware([adminAuthMiddleware, loggingMiddleware])

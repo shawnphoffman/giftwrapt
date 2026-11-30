@@ -6,7 +6,7 @@ import { db, type SchemaDatabase } from '@/db'
 import type { BirthMonth } from '@/db/schema'
 import { accessLevelEnumValues, guardianships, listEditors, userRelationships, users } from '@/db/schema'
 import type { AccessLevel } from '@/db/schema/enums'
-import { notBanned } from '@/lib/people'
+import { notBanned, ownersHidingFrom } from '@/lib/people'
 
 export type RelationshipRow = {
 	id: string
@@ -79,9 +79,27 @@ async function getCannotBeRestrictedSet(dbx: SchemaDatabase, currentUserId: stri
 	return out
 }
 
-// The admin Edit User dialog passes `includeBanned` so an admin can still see
-// and change permissions toward a banned person; the settings page never does.
-type PeopleListOptions = { includeBanned?: boolean }
+// The admin Edit User dialog passes `forAdmin` so an admin still sees every
+// row: banned people, and pairs that have set each other to `none`. The
+// settings page never does.
+type PeopleListOptions = { forAdmin?: boolean }
+
+// Once two people have set each other to `none` there is nothing left for
+// either to manage, so the row leaves both settings pages and only an admin
+// can change it. One-sided `none` stays visible: the person who was shut out
+// can still answer in kind, and the person who did it can undo it. Partner
+// and guardian pairs never hide (access ignores `none` between them).
+async function mutualNoneIds(dbx: SchemaDatabase, userId: string, skip: ReadonlySet<string>): Promise<Set<string>> {
+	const [hidingFromMe, iShutOut] = await Promise.all([
+		ownersHidingFrom(userId, dbx),
+		dbx
+			.select({ viewerUserId: userRelationships.viewerUserId })
+			.from(userRelationships)
+			.where(and(eq(userRelationships.ownerUserId, userId), eq(userRelationships.accessLevel, 'none'))),
+	])
+	const mine = new Set(iShutOut.map(r => r.viewerUserId))
+	return new Set(hidingFromMe.filter(id => mine.has(id) && !skip.has(id)))
+}
 
 export async function getUsersWithRelationshipsImpl(
 	currentUserId: string,
@@ -90,7 +108,7 @@ export async function getUsersWithRelationshipsImpl(
 ): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		dbx.query.users.findMany({
-			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.includeBanned ? undefined : notBanned(us)),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.forAdmin ? undefined : notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		dbx.query.userRelationships.findMany({
@@ -105,19 +123,23 @@ export async function getUsersWithRelationshipsImpl(
 		getGuardianIdsOf(dbx, currentUserId, userIds),
 	])
 
-	return allUsers.map(user => {
-		const r = map.get(user.id)
-		return {
-			id: user.id,
-			email: user.email,
-			name: user.name,
-			image: user.image,
-			accessLevel: r?.accessLevel ?? 'view',
-			canEdit: r?.canEdit ?? false,
-			cannotBeRestricted: cannotBeRestricted.has(user.id),
-			isGuardian: myGuardians.has(user.id),
-		}
-	})
+	const hiddenIds = opts.forAdmin ? new Set<string>() : await mutualNoneIds(dbx, currentUserId, cannotBeRestricted)
+
+	return allUsers
+		.filter(user => !hiddenIds.has(user.id))
+		.map(user => {
+			const r = map.get(user.id)
+			return {
+				id: user.id,
+				email: user.email,
+				name: user.name,
+				image: user.image,
+				accessLevel: r?.accessLevel ?? 'view',
+				canEdit: r?.canEdit ?? false,
+				cannotBeRestricted: cannotBeRestricted.has(user.id),
+				isGuardian: myGuardians.has(user.id),
+			}
+		})
 }
 
 export async function getOwnersWithRelationshipsForMeImpl(
@@ -127,7 +149,7 @@ export async function getOwnersWithRelationshipsForMeImpl(
 ): Promise<Array<RelationshipRow>> {
 	const [allUsers, relationships] = await Promise.all([
 		dbx.query.users.findMany({
-			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.includeBanned ? undefined : notBanned(us)),
+			where: (us, { and: a, ne }) => a(ne(us.id, currentUserId), opts.forAdmin ? undefined : notBanned(us)),
 			orderBy: [asc(users.name), asc(users.email)],
 		}),
 		dbx.query.userRelationships.findMany({
@@ -142,19 +164,23 @@ export async function getOwnersWithRelationshipsForMeImpl(
 		getGuardianIdsOf(dbx, currentUserId, userIds),
 	])
 
-	return allUsers.map(user => {
-		const r = map.get(user.id)
-		return {
-			id: user.id,
-			email: user.email,
-			name: user.name,
-			image: user.image,
-			accessLevel: r?.accessLevel ?? 'view',
-			canEdit: r?.canEdit ?? false,
-			cannotBeRestricted: cannotBeRestricted.has(user.id),
-			isGuardian: myGuardians.has(user.id),
-		}
-	})
+	const hiddenIds = opts.forAdmin ? new Set<string>() : await mutualNoneIds(dbx, currentUserId, cannotBeRestricted)
+
+	return allUsers
+		.filter(user => !hiddenIds.has(user.id))
+		.map(user => {
+			const r = map.get(user.id)
+			return {
+				id: user.id,
+				email: user.email,
+				name: user.name,
+				image: user.image,
+				accessLevel: r?.accessLevel ?? 'view',
+				canEdit: r?.canEdit ?? false,
+				cannotBeRestricted: cannotBeRestricted.has(user.id),
+				isGuardian: myGuardians.has(user.id),
+			}
+		})
 }
 
 // "My people" - the consolidated directory used by mobile/MCP clients
@@ -267,6 +293,7 @@ export type UpsertUserRelationshipsResult =
 	| { success: true }
 	| { success: false; reason: 'restricted-not-allowed'; viewerUserIds: Array<string> }
 	| { success: false; reason: 'guardian-not-allowed'; viewerUserIds: Array<string> }
+	| { success: false; reason: 'managed-by-admin'; viewerUserIds: Array<string> }
 
 export async function upsertUserRelationshipsImpl(args: {
 	ownerUserId: string
@@ -297,6 +324,19 @@ export async function upsertUserRelationshipsImpl(args: {
 		)
 		if (guardianViewers.size > 0) {
 			return { success: false, reason: 'guardian-not-allowed', viewerUserIds: [...guardianViewers] }
+		}
+	}
+
+	// A pair that has set each other to `none` is managed by an admin (see
+	// `mutualNoneIds`). Resending the row unchanged is fine, so a settings page
+	// loaded before the row disappeared still saves.
+	if (!actingAsAdmin) {
+		const changing = input.relationships.filter(r => r.accessLevel !== 'none').map(r => r.viewerUserId)
+		if (changing.length > 0) {
+			const exempt = await getCannotBeRestrictedSet(dbx, ownerUserId, changing)
+			const locked = await mutualNoneIds(dbx, ownerUserId, exempt)
+			const offenders = changing.filter(id => locked.has(id))
+			if (offenders.length > 0) return { success: false, reason: 'managed-by-admin', viewerUserIds: offenders }
 		}
 	}
 
@@ -341,6 +381,8 @@ export async function upsertUserRelationshipsImpl(args: {
 	return { success: true }
 }
 
+const ACCESS_RANK: Record<AccessLevel, number> = { none: 0, restricted: 1, view: 2 }
+
 export type UpsertViewerRelationshipsInput = {
 	relationships: Array<{
 		ownerUserId: string
@@ -352,6 +394,7 @@ export type UpsertViewerRelationshipsResult =
 	| { success: true }
 	| { success: false; reason: 'restricted-not-allowed'; ownerUserIds: Array<string> }
 	| { success: false; reason: 'guardian-not-allowed'; ownerUserIds: Array<string> }
+	| { success: false; reason: 'cannot-raise-own-access'; ownerUserIds: Array<string> }
 
 export async function upsertViewerRelationshipsImpl(args: {
 	viewerUserId: string
@@ -376,6 +419,30 @@ export async function upsertViewerRelationshipsImpl(args: {
 		if (guardianOwners.size > 0) {
 			return { success: false, reason: 'guardian-not-allowed', ownerUserIds: [...guardianOwners] }
 		}
+	}
+
+	// A viewer may lower the access an owner gives them (opt out of someone's
+	// lists) but never raise it: otherwise anyone set to `none` or `restricted`
+	// could call this and let themselves back in. No row means the default,
+	// `view`. Only an admin, or the owner through their own upsert, can raise it.
+	if (!actingAsAdmin && input.relationships.length > 0) {
+		const existing = await dbx
+			.select({ ownerUserId: userRelationships.ownerUserId, accessLevel: userRelationships.accessLevel })
+			.from(userRelationships)
+			.where(
+				and(
+					eq(userRelationships.viewerUserId, viewerUserId),
+					inArray(
+						userRelationships.ownerUserId,
+						input.relationships.map(r => r.ownerUserId)
+					)
+				)
+			)
+		const current = new Map(existing.map(r => [r.ownerUserId, r.accessLevel]))
+		const offenders = input.relationships
+			.filter(r => ACCESS_RANK[r.accessLevel] > ACCESS_RANK[current.get(r.ownerUserId) ?? 'view'])
+			.map(r => r.ownerUserId)
+		if (offenders.length > 0) return { success: false, reason: 'cannot-raise-own-access', ownerUserIds: offenders }
 	}
 
 	const restrictedTargets = input.relationships.filter(r => r.accessLevel === 'restricted').map(r => r.ownerUserId)

@@ -12,8 +12,8 @@ import { env } from '@/env'
 import { auth } from '@/lib/auth'
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from '@/lib/i18n/locales'
 import { createLogger, loggingMiddleware } from '@/lib/logger'
-import { applyPartnerAndAnniversary, BannedPartnerError, ChildPartnerError } from '@/lib/partner-update'
-import { notBanned } from '@/lib/people'
+import { applyPartnerAndAnniversary, ChildPartnerError, PartnerUnavailableError } from '@/lib/partner-update'
+import { notBanned, ownersHidingFrom } from '@/lib/people'
 import { LIMITS } from '@/lib/validation/limits'
 import { authMiddleware } from '@/middleware/auth'
 import { revokeAllDevicesImpl } from '@/server/mobile-api/devices'
@@ -45,9 +45,19 @@ export const getPotentialPartners = createServerFn({
 	.handler(async ({ context }) => {
 		const currentUserId = context.session.user.id
 
+		// People who set the current user to `none` are gone for them. The
+		// current partner always stays so the form can show who it is.
+		const me = await db.query.users.findFirst({ where: eq(users.id, currentUserId), columns: { partnerId: true } })
+		const hidden = (await ownersHidingFrom(currentUserId, db)).filter(id => id !== me?.partnerId)
+
 		// Fetch all non-child users except current user
 		const potentialPartners = await db.query.users.findMany({
-			where: and(ne(users.id, currentUserId), ne(users.role, 'child'), notBanned()),
+			where: and(
+				ne(users.id, currentUserId),
+				ne(users.role, 'child'),
+				notBanned(),
+				hidden.length > 0 ? notInArray(users.id, hidden) : undefined
+			),
 			orderBy: [asc(users.name), asc(users.email)],
 			columns: {
 				id: true,
@@ -160,7 +170,7 @@ export const updateUserProfile = createServerFn({
 			})
 		} catch (err) {
 			if (err instanceof ChildPartnerError) return { success: false as const, reason: 'child-partner' as const }
-			if (err instanceof BannedPartnerError) return { success: false as const, reason: 'partner-unavailable' as const }
+			if (err instanceof PartnerUnavailableError) return { success: false as const, reason: 'partner-unavailable' as const }
 			throw err
 		}
 

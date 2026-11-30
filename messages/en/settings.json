@@ -260,6 +260,7 @@
 	"settings_apps_disconnecting": "Disconnecting...",
 	"settings_permissions_guardian_not_allowed": "You can't change permissions for your guardian. They always have full access to your lists.",
 	"settings_permissions_restricted_not_allowed": "Some users cannot be set to restricted (partner or guardian relationships are always full view).",
+	"settings_permissions_managed_by_admin": "You and this person have hidden your lists from each other. Ask an admin to change it.",
 	"settings_permissions_updated_toast": "Permissions updated",
 	"settings_permissions_page_description": "Choose what each person can do with your wish lists. A green dot next to their name means they've shared their lists with you too.",
 	"settings_devices_revoked_toast": "Device key revoked",

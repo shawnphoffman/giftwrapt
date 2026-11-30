@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { db, type SchemaDatabase } from '@/db'
 import { listEditors, lists, userRelationships, users } from '@/db/schema'
 import type { Role } from '@/db/schema/enums'
-import { notBanned } from '@/lib/people'
+import { hasShutOut, notBanned, ownersHidingFrom } from '@/lib/people'
 import { isUserBanned } from '@/lib/user-ban'
 
 // ===============================
@@ -108,6 +108,8 @@ export async function addListEditorImpl(args: {
 	})
 	// A banned account is gone for everyone else, so it reads as not found.
 	if (!targetUser || isUserBanned(targetUser)) return { kind: 'error', reason: 'user-not-found' }
+	// So is someone who has set the owner to `none`: the owner can't see them.
+	if (await hasShutOut(targetUser.id, ownerId, dbx)) return { kind: 'error', reason: 'user-not-found' }
 	if (targetUser.role === 'child') return { kind: 'error', reason: 'user-is-child' }
 
 	// Restricted users can never appear in listEditors for the same owner.
@@ -179,7 +181,10 @@ export async function getAddableEditorsImpl(args: {
 		columns: { viewerUserId: true },
 	})
 
-	const excludedIds = Array.from(new Set([...existing.map(e => e.userId), ...blocked.map(d => d.viewerUserId)]))
+	// And people who set the owner to `none`: the owner can't see them at all.
+	const hidden = await ownersHidingFrom(ownerId, dbx)
+
+	const excludedIds = Array.from(new Set([...existing.map(e => e.userId), ...blocked.map(d => d.viewerUserId), ...hidden]))
 
 	const rows = await dbx.query.users.findMany({
 		where: and(ne(users.id, ownerId), notBanned(), excludedIds.length > 0 ? notInArray(users.id, excludedIds) : undefined),

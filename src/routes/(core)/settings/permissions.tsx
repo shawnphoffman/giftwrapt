@@ -66,7 +66,9 @@ function PermissionsPage() {
 				toast.error(
 					result.reason === 'guardian-not-allowed'
 						? m.settings_permissions_guardian_not_allowed()
-						: m.settings_permissions_restricted_not_allowed()
+						: result.reason === 'managed-by-admin'
+							? m.settings_permissions_managed_by_admin()
+							: m.settings_permissions_restricted_not_allowed()
 				)
 				return
 			}

@@ -78,7 +78,7 @@ describe('banned accounts: feeds and pickers', () => {
 		await withRollback(async tx => {
 			const viewer = await makeUser(tx)
 			const banned = await makeUser(tx, { banned: true })
-			const opts = { includeBanned: true }
+			const opts = { forAdmin: true }
 
 			for (const rows of [
 				await getUsersWithRelationshipsImpl(viewer.id, tx, opts),

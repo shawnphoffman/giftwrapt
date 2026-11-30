@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { users } from '@/db/schema'
-import { applyPartnerAndAnniversary, BannedPartnerError, ChildPartnerError } from '@/lib/partner-update'
+import { applyPartnerAndAnniversary, ChildPartnerError, PartnerUnavailableError } from '@/lib/partner-update'
 
 async function readPair(tx: Parameters<Parameters<typeof withRollback>[0]>[0], aId: string, bId: string) {
 	const rows = await tx.select().from(users).where(eq(users.id, aId))
@@ -51,7 +51,7 @@ describe('applyPartnerAndAnniversary', () => {
 			const banned = await makeUser(tx, { banned: true })
 			await expect(
 				applyPartnerAndAnniversary(tx, { userId: adult.id, currentPartnerId: null, newPartnerId: banned.id, newAnniversary: undefined })
-			).rejects.toBeInstanceOf(BannedPartnerError)
+			).rejects.toBeInstanceOf(PartnerUnavailableError)
 			const rows = await tx.select().from(users).where(eq(users.id, banned.id))
 			expect(rows[0].partnerId).toBeNull()
 		})

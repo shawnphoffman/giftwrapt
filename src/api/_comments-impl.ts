@@ -127,9 +127,10 @@ async function loadCommentTarget(
 async function sanitizeCommentMentions(
 	dbx: SchemaDatabase,
 	list: ListForComments,
+	authorId: string,
 	text: string
 ): Promise<{ text: string; mentioned: Map<string, MentionableUser> }> {
-	const mentioned = await resolveMentionableUsers(dbx, list, extractMentionUserIds(text))
+	const mentioned = await resolveMentionableUsers(dbx, list, authorId, extractMentionUserIds(text))
 	const clean = rewriteMentions(text, id => {
 		const u = mentioned.get(id)
 		return u ? mentionDisplayName(u) : null
@@ -151,7 +152,7 @@ export async function getMentionableUsersForItemImpl(args: {
 	if (target.kind === 'error') return []
 
 	const [people, participants] = await Promise.all([
-		listMentionableUsers(dbx, target.list),
+		listMentionableUsers(dbx, target.list, userId),
 		dbx.selectDistinct({ userId: itemComments.userId }).from(itemComments).where(eq(itemComments.itemId, itemId)),
 	])
 	const priority = new Set([target.list.ownerId, ...participants.map(p => p.userId)])
@@ -270,7 +271,7 @@ export async function createItemCommentImpl(args: {
 	if (target.kind === 'error') return target
 	const { item, list } = target
 
-	const { text, mentioned } = await sanitizeCommentMentions(dbx, list, data.comment)
+	const { text, mentioned } = await sanitizeCommentMentions(dbx, list, userId, data.comment)
 
 	const [inserted] = await dbx
 		.insert(itemComments)
@@ -345,7 +346,7 @@ export async function updateItemCommentImpl(args: {
 	const target = await loadCommentTarget(dbx, userId, existing.itemId)
 	const { text, mentioned } =
 		target.kind === 'ok'
-			? await sanitizeCommentMentions(dbx, target.list, data.comment)
+			? await sanitizeCommentMentions(dbx, target.list, userId, data.comment)
 			: { text: mentionsToPlainText(data.comment), mentioned: new Map<string, MentionableUser>() }
 	await dbx.update(itemComments).set({ comment: text }).where(eq(itemComments.id, data.commentId))
 

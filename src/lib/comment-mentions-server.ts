@@ -3,15 +3,17 @@
 // token grammar lives in `comment-mentions.ts`.
 //
 // "Mentionable" is exactly "can read this item's comments", i.e.
-// `canViewListAsAnyone`, minus banned users. The same predicate feeds the
+// `canViewListAsAnyone`, minus banned users and anyone who has set the
+// author to `none` (the author can't see them). The same predicate feeds the
 // typeahead and the write-time validation, so a mention can never email
 // comment content to someone who couldn't open the list.
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, inArray, notInArray } from 'drizzle-orm'
 
 import type { SchemaDatabase } from '@/db'
 import { users } from '@/db/schema'
 import { extractMentionUserIds, rewriteMentions } from '@/lib/comment-mentions'
+import { notBanned, ownersHidingFrom } from '@/lib/people'
 import { canViewListAsAnyone } from '@/lib/permissions'
 
 export type MentionableUser = {
@@ -28,9 +30,10 @@ async function filterByListVisibility(dbx: SchemaDatabase, list: ListForMentions
 	return candidates.filter((_, i) => checks[i].ok)
 }
 
-export async function listMentionableUsers(dbx: SchemaDatabase, list: ListForMentions): Promise<Array<MentionableUser>> {
+export async function listMentionableUsers(dbx: SchemaDatabase, list: ListForMentions, authorId: string): Promise<Array<MentionableUser>> {
+	const hidden = await ownersHidingFrom(authorId, dbx)
 	const candidates = await dbx.query.users.findMany({
-		where: eq(users.banned, false),
+		where: and(notBanned(), hidden.length > 0 ? notInArray(users.id, hidden) : undefined),
 		columns: { id: true, name: true, email: true, image: true },
 	})
 	return filterByListVisibility(dbx, list, candidates)
@@ -39,11 +42,13 @@ export async function listMentionableUsers(dbx: SchemaDatabase, list: ListForMen
 export async function resolveMentionableUsers(
 	dbx: SchemaDatabase,
 	list: ListForMentions,
+	authorId: string,
 	userIds: ReadonlyArray<string>
 ): Promise<Map<string, MentionableUser>> {
 	if (userIds.length === 0) return new Map()
+	const hidden = await ownersHidingFrom(authorId, dbx)
 	const candidates = await dbx.query.users.findMany({
-		where: and(inArray(users.id, [...userIds]), eq(users.banned, false)),
+		where: and(inArray(users.id, [...userIds]), notBanned(), hidden.length > 0 ? notInArray(users.id, hidden) : undefined),
 		columns: { id: true, name: true, email: true, image: true },
 	})
 	const allowed = await filterByListVisibility(dbx, list, candidates)

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 
 import type { SchemaDatabase } from '@/db'
 import { users } from '@/db/schema'
+import { hasShutOut } from '@/lib/people'
 import { isUserBanned } from '@/lib/user-ban'
 
 // Accept either the top-level db or a transaction (PgTransaction extends
@@ -18,6 +19,10 @@ export type PartnerUpdateInput = {
 	// `undefined` = field not submitted; `null` or empty = clear anniversary.
 	// Must be a YYYY-MM-DD string when set.
 	newAnniversary: string | null | undefined
+	// An admin editing a user may pair them with someone who has set them to
+	// `none`; a user choosing their own partner may not. The banned and child
+	// rules apply to admins too.
+	actingAsAdmin?: boolean
 }
 
 export type PartnerUpdateResult = {
@@ -37,14 +42,14 @@ export class ChildPartnerError extends Error {
 	}
 }
 
-// A banned account is gone for everyone else (see lib/people.ts), so it can't
-// be newly named as a partner. An existing partner who is banned later stays
+// Someone the user can't see can't be newly named as a partner: a banned
+// account, or someone who has set the user to `none` (see lib/people.ts). An existing partner who is banned later stays
 // until the user changes it: re-saving the same partner is not refused, so a
 // profile form that resends `partnerId` on every save keeps working.
-export class BannedPartnerError extends Error {
+export class PartnerUnavailableError extends Error {
 	constructor() {
 		super('That account cannot be chosen as a partner.')
-		this.name = 'BannedPartnerError'
+		this.name = 'PartnerUnavailableError'
 	}
 }
 
@@ -58,7 +63,7 @@ export class BannedPartnerError extends Error {
 // because the user is unpartnered), anniversary is forced to null on
 // both rows.
 export async function applyPartnerAndAnniversary(tx: Tx, input: PartnerUpdateInput): Promise<PartnerUpdateResult> {
-	const { userId, currentPartnerId, newPartnerId, newAnniversary } = input
+	const { userId, currentPartnerId, newPartnerId, newAnniversary, actingAsAdmin = false } = input
 	const effectivePartnerId = newPartnerId !== undefined ? newPartnerId : currentPartnerId
 	const selfUpdates: PartnerUpdateResult['selfUpdates'] = {}
 
@@ -81,8 +86,9 @@ export async function applyPartnerAndAnniversary(tx: Tx, input: PartnerUpdateInp
 			if (self?.role === 'child' || newPartner?.role === 'child') {
 				throw new ChildPartnerError()
 			}
-			if (newPartner && newPartnerId !== currentPartnerId && isUserBanned(newPartner)) {
-				throw new BannedPartnerError()
+			if (newPartner && newPartnerId !== currentPartnerId) {
+				if (isUserBanned(newPartner)) throw new PartnerUnavailableError()
+				if (!actingAsAdmin && (await hasShutOut(newPartnerId, userId, tx))) throw new PartnerUnavailableError()
 			}
 			newPartnerExistingPartnerId = newPartner?.partnerId ?? null
 		}
