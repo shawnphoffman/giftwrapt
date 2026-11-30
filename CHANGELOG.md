@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.18.1](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.0...v1.18.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **admin:** show banned people in the Edit User permissions section ([9f2e48c](https://github.com/shawnphoffman/giftwrapt/commit/9f2e48c6f091c091af88d1e76d5a74db031e2804))
+* **mcp:** name the connected users in the admin clients table ([e103838](https://github.com/shawnphoffman/giftwrapt/commit/e103838d1725dc630c35cb7ecf9477bc82e0e7d3))
+* **mcp:** retire a refresh token once it has been exchanged ([087dcc2](https://github.com/shawnphoffman/giftwrapt/commit/087dcc2151ac9749babfd28faef9573b757e1b05))
+* **people:** keep a ban in place until an admin lifts it ([403274c](https://github.com/shawnphoffman/giftwrapt/commit/403274c5ec4c365b70a275f0c5520f2393386a35))
+* **people:** treat a banned account as gone for everyone else ([13d1f89](https://github.com/shawnphoffman/giftwrapt/commit/13d1f897e385fc5fe3fd71b69345a1b252cf4d21))
+* **scraping:** let a ScrapFly entry pin its proxy country ([af4612d](https://github.com/shawnphoffman/giftwrapt/commit/af4612dbb3fc1511960164f67785220cc14190dd))
+
 ## [1.18.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.17.0...v1.18.0) (2026-11-29)
 
 
