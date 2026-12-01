@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.2](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.1...v1.18.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **items:** offer dependents' lists in the Add Item and Copy Item pickers ([b73cfa8](https://github.com/shawnphoffman/giftwrapt/commit/b73cfa8b6dfd8ba0fd0f80b70fb54b76e090d544))
+* **people:** hide people who set you to none and lock a mutual none ([78edb93](https://github.com/shawnphoffman/giftwrapt/commit/78edb9343ecf49959f109c5d995674580014c882))
+
 ## [1.18.1](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.0...v1.18.1) (2026-11-30)
 
 
