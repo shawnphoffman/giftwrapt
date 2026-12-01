@@ -61,15 +61,21 @@ export function CopyItemDialog({ open, onOpenChange, itemId, itemTitle }: Props)
 	const giftIdeasLists = myLists?.giftIdeas ?? []
 	const editableLists = (myLists?.editable ?? []).filter(l => l.type !== 'todos')
 	const children = (myLists?.children ?? []).map(c => ({ ...c, lists: c.lists.filter(l => l.type !== 'todos') }))
+	// Lists about a dependent the viewer guards. getMyLists keeps these out of
+	// the owned and editable buckets, so they need their own group here.
+	const dependentGroups = (myLists?.dependents ?? [])
+		.map(d => ({ ...d, lists: d.lists.filter(l => l.type !== 'todos') }))
+		.filter(d => d.lists.length > 0)
 
 	useEffect(() => {
 		if (selectedListId || !myLists) return
 		const allOwned = [...publicLists, ...privateLists, ...giftIdeasLists]
 		const primary = allOwned.find(l => l.isPrimary)
 		const firstChildList = children.flatMap(c => c.lists).at(0)
-		const pick = primary ?? allOwned.at(0) ?? editableLists.at(0) ?? firstChildList
+		const firstDependentList = dependentGroups.flatMap(d => d.lists).at(0)
+		const pick = primary ?? allOwned.at(0) ?? editableLists.at(0) ?? firstChildList ?? firstDependentList
 		if (pick) setSelectedListId(String(pick.id))
-	}, [myLists, selectedListId, publicLists, privateLists, giftIdeasLists, editableLists, children])
+	}, [myLists, selectedListId, publicLists, privateLists, giftIdeasLists, editableLists, children, dependentGroups])
 
 	useEffect(() => {
 		if (!open) {
@@ -80,7 +86,14 @@ export function CopyItemDialog({ open, onOpenChange, itemId, itemTitle }: Props)
 	}, [open])
 
 	const findListName = (id: number): string | undefined => {
-		const all: Array<MyListRow> = [...publicLists, ...privateLists, ...giftIdeasLists, ...editableLists, ...children.flatMap(c => c.lists)]
+		const all: Array<MyListRow> = [
+			...publicLists,
+			...privateLists,
+			...giftIdeasLists,
+			...editableLists,
+			...children.flatMap(c => c.lists),
+			...dependentGroups.flatMap(d => d.lists),
+		]
 		return all.find(l => l.id === id)?.name
 	}
 
@@ -172,6 +185,14 @@ export function CopyItemDialog({ open, onOpenChange, itemId, itemTitle }: Props)
 											</SelectGroup>
 										)
 								)}
+								{dependentGroups.map(d => (
+									<SelectGroup key={d.dependentId}>
+										<SelectLabel>{m.items_list_group_for_dependent({ name: d.dependentName })}</SelectLabel>
+										{d.lists.map(l => (
+											<ListSelectItem key={l.id} list={l} />
+										))}
+									</SelectGroup>
+								))}
 								{editableLists.length > 0 && (
 									<SelectGroup>
 										<SelectLabel>{m.items_list_group_editable()}</SelectLabel>

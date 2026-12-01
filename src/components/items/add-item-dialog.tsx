@@ -139,15 +139,21 @@ export function AddItemDialog({ open, onOpenChange, initialUrl }: Props) {
 		...c,
 		lists: c.lists.filter(l => l.type !== 'todos'),
 	}))
+	// Lists about a dependent the viewer guards. getMyLists keeps these out of
+	// the owned and editable buckets, so they need their own group here.
+	const dependentGroups = (myLists?.dependents ?? [])
+		.map(d => ({ ...d, lists: d.lists.filter(l => l.type !== 'todos') }))
+		.filter(d => d.lists.length > 0)
 
 	useEffect(() => {
 		if (selectedListId || !myLists) return
 		const allOwned = [...publicLists, ...privateLists, ...giftIdeasLists]
 		const primary = allOwned.find(l => l.isPrimary)
 		const firstChildList = children.flatMap(c => c.lists).at(0)
-		const pick = primary ?? allOwned.at(0) ?? editableLists.at(0) ?? firstChildList
+		const firstDependentList = dependentGroups.flatMap(d => d.lists).at(0)
+		const pick = primary ?? allOwned.at(0) ?? editableLists.at(0) ?? firstChildList ?? firstDependentList
 		if (pick) setSelectedListId(String(pick.id))
-	}, [myLists, selectedListId, publicLists, privateLists, giftIdeasLists, editableLists, children])
+	}, [myLists, selectedListId, publicLists, privateLists, giftIdeasLists, editableLists, children, dependentGroups])
 
 	useEffect(() => {
 		if (!open) {
@@ -421,6 +427,14 @@ export function AddItemDialog({ open, onOpenChange, initialUrl }: Props) {
 											</SelectGroup>
 										)
 								)}
+								{dependentGroups.map(d => (
+									<SelectGroup key={d.dependentId}>
+										<SelectLabel>{m.items_list_group_for_dependent({ name: d.dependentName })}</SelectLabel>
+										{d.lists.map(l => (
+											<ListSelectItem key={l.id} list={l} />
+										))}
+									</SelectGroup>
+								))}
 								{editableLists.length > 0 && (
 									<SelectGroup>
 										<SelectLabel>{m.items_list_group_editable()}</SelectLabel>
