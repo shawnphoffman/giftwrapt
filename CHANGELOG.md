@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.19.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.2...v1.19.0) (2026-12-02)
+
+
+### Features
+
+* **lists:** upload an image to an off-list gift ([45b68d4](https://github.com/shawnphoffman/giftwrapt/commit/45b68d42afc7c017d9cf4655f65fce769902b67f))
+
+
+### Bug Fixes
+
+* **items:** widen the add and edit item dialogs ([7574c21](https://github.com/shawnphoffman/giftwrapt/commit/7574c2144da5f0a49bf41b20115e886825afd431))
+
 ## [1.18.2](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.1...v1.18.2) (2026-12-01)
 
 
