@@ -436,7 +436,7 @@ export function ItemFormDialog(props: Props) {
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				ref={dialogRef}
-				className="flex max-h-[85svh] flex-col overflow-hidden max-sm:inset-0 max-sm:h-full max-sm:max-h-none max-sm:max-w-none max-sm:translate-none max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-none max-sm:pt-[max(1.5rem,env(safe-area-inset-top))] max-sm:pb-[calc(max(1.5rem,env(safe-area-inset-bottom))+var(--keyboard-inset,0px))] max-sm:data-open:zoom-in-100 max-sm:data-closed:zoom-out-100 max-sm:[&>[data-slot=dialog-close]]:top-[max(1rem,env(safe-area-inset-top))]"
+				className="flex max-h-[85svh] flex-col overflow-hidden sm:max-w-xl lg:max-w-2xl max-sm:inset-0 max-sm:h-full max-sm:max-h-none max-sm:max-w-none max-sm:translate-none max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:rounded-none max-sm:pt-[max(1.5rem,env(safe-area-inset-top))] max-sm:pb-[calc(max(1.5rem,env(safe-area-inset-bottom))+var(--keyboard-inset,0px))] max-sm:data-open:zoom-in-100 max-sm:data-closed:zoom-out-100 max-sm:[&>[data-slot=dialog-close]]:top-[max(1rem,env(safe-area-inset-top))]"
 				onOpenAutoFocus={event => {
 					event.preventDefault()
 					const target = window.matchMedia(MOBILE_DIALOG_QUERY).matches ? event.currentTarget : initialFocusRef.current
