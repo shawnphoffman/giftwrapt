@@ -18,6 +18,7 @@ import { avatarKey, parseKeyFromUrl, receiptKey } from '@/lib/storage/keys'
 import { LIMITS } from '@/lib/validation/limits'
 import { adminAuthMiddleware, authMiddleware } from '@/middleware/auth'
 
+import { uploadListAddonImageImpl } from './_addon-image-impl'
 import { uploadItemImageImpl } from './_item-image-impl'
 import { attachReceiptImpl, detachReceiptImpl } from './_receipts-impl'
 
@@ -304,6 +305,37 @@ export const removeItemImage = createServerFn({ method: 'POST' })
 		}
 
 		return ok({ ok: true })
+	})
+
+// ===============================
+// Off-list gift image upload
+// ===============================
+
+// Same FormData rationale as uploadAvatar. Removing the image needs no
+// endpoint: the dialog clears the field and updateListAddon cleans up the
+// old object on save.
+
+export const uploadListAddonImage = createServerFn({ method: 'POST' })
+	.middleware([authMiddleware, loggingMiddleware])
+	.inputValidator(formDataValidator)
+	.handler(async ({ context, data }): Promise<UploadResult<{ url: string }>> => {
+		if (!getStorage()) return err('upstream', STORAGE_DISABLED_MESSAGE)
+
+		const file = data.get('file')
+		if (!(file instanceof File)) return err('bad-mime', 'missing "file" field')
+
+		const addonIdParsed = z.coerce.number().int().positive().safeParse(data.get('addonId'))
+		if (!addonIdParsed.success) return err('not-found', 'invalid addonId')
+
+		if (file.size > MAX_BYTES) return err('too-large', `file exceeds ${env.STORAGE_MAX_UPLOAD_MB} MB limit`)
+		if (file.size === 0) return err('bad-mime', 'file is empty')
+
+		return uploadListAddonImageImpl({
+			db,
+			userId: context.session.user.id,
+			addonId: addonIdParsed.data,
+			bytes: await readFileAsBuffer(file),
+		})
 	})
 
 // ===============================

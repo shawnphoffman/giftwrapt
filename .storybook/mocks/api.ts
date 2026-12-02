@@ -290,6 +290,8 @@ export const deleteListAddon = ok
 // @/api/uploads
 export const uploadItemImage = (): Promise<{ kind: 'ok'; value: { url: string } }> => Promise.resolve({ kind: 'ok', value: { url: '' } })
 export const removeItemImage = ok
+export const uploadListAddonImage = (): Promise<{ kind: 'ok'; value: { url: string } }> =>
+	Promise.resolve({ kind: 'ok', value: { url: 'https://placehold.co/200x200/png?text=Uploaded' } })
 export const uploadAvatar = (): Promise<{ kind: 'ok'; value: { url: string } }> => Promise.resolve({ kind: 'ok', value: { url: '' } })
 export const removeAvatar = ok
 export const uploadAvatarAsAdmin = (): Promise<{ kind: 'ok'; value: { url: string } }> =>

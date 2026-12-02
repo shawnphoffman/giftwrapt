@@ -1,7 +1,7 @@
 import { useForm } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import { DollarSign, Loader2, Sparkles, Trash2 } from 'lucide-react'
+import { DollarSign, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -10,6 +10,7 @@ import { copyGiftIdeaToAddon } from '@/api/gift-ideas'
 import { createListAddon, updateListAddon } from '@/api/list-addons'
 import type { AddonOnList } from '@/api/lists'
 import { getCachedScrapeImages } from '@/api/scraper'
+import { uploadListAddonImage } from '@/api/uploads'
 import { MarkdownTextarea } from '@/components/common/markdown-textarea'
 import { RemoteImage } from '@/components/common/remote-image'
 import { ImagePicker } from '@/components/items/image-picker'
@@ -20,11 +21,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
-import { errorText } from '@/lib/i18n/errors'
+import { useStorageStatus } from '@/hooks/use-storage-status'
+import { errorText, uploadErrorText } from '@/lib/i18n/errors'
 import { normalizeAmountInput } from '@/lib/i18n/format'
 import { zodIssuesText, zodParams } from '@/lib/i18n/zod'
 import { applyListEventLocally } from '@/lib/list-events'
 import { applyScrapePrefill } from '@/lib/scrapers/apply-prefill'
+import { resizeImageForUpload } from '@/lib/storage/client-resize'
 import { normalizeHttpUrl } from '@/lib/urls'
 import { useScrapeUrl } from '@/lib/use-scrape-url'
 import { LIMITS } from '@/lib/validation/limits'
@@ -117,6 +120,41 @@ export function ListAddonDialog(props: Props) {
 	const cacheSeededForUrlRef = useRef<string | null>(null)
 	const [imageCandidates, setImageCandidates] = useState<ReadonlyArray<string>>([])
 
+	// Direct image upload. The storage key embeds the addon id, so in create
+	// mode the chosen file is staged and uploaded once the addon exists; in
+	// edit mode it uploads right away, like the item edit dialog.
+	const { configured: storageConfigured } = useStorageStatus()
+	const fileInputRef = useRef<HTMLInputElement>(null)
+	const [uploadingImage, setUploadingImage] = useState(false)
+	const [stagedFile, setStagedFile] = useState<File | null>(null)
+	const [stagedPreview, setStagedPreview] = useState<string | null>(null)
+
+	useEffect(() => {
+		if (!stagedFile) {
+			setStagedPreview(null)
+			return
+		}
+		const previewUrl = URL.createObjectURL(stagedFile)
+		setStagedPreview(previewUrl)
+		return () => URL.revokeObjectURL(previewUrl)
+	}, [stagedFile])
+
+	// Uploads the staged file to a just-created addon. A failure keeps the
+	// addon; the gifter can retry from the edit dialog.
+	async function uploadStagedImage(addonId: number) {
+		if (!stagedFile) return
+		try {
+			const upload = await resizeImageForUpload(stagedFile)
+			const formData = new FormData()
+			formData.append('file', upload)
+			formData.append('addonId', String(addonId))
+			const result = await uploadListAddonImage({ data: formData })
+			if (result.kind === 'error') toast.error(m.lists_addon_image_upload_failed({ message: uploadErrorText(result.reason) }))
+		} catch (err) {
+			toast.error(m.lists_addon_image_upload_failed({ message: errorText(err, m.lists_addon_save_failed()) }))
+		}
+	}
+
 	const form = useForm({
 		defaultValues: {
 			url: initial.url ?? '',
@@ -208,6 +246,7 @@ export function ListAddonDialog(props: Props) {
 						return
 					}
 
+					await uploadStagedImage(result.addon.id)
 					toast.success(fromIdea ? m.lists_addon_idea_claimed() : m.lists_addon_added())
 				}
 
@@ -262,6 +301,7 @@ export function ListAddonDialog(props: Props) {
 		lastScrapeAppliedRef.current = {}
 		cacheSeededForUrlRef.current = null
 		setImageCandidates([])
+		setStagedFile(null)
 	}, [open, initialUrl, cancelScrape])
 
 	// Cache-only lookup of the images the initial URL was scraped with, so they
@@ -306,7 +346,7 @@ export function ListAddonDialog(props: Props) {
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[85vh] overflow-y-auto">
+			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl lg:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>
 						{isEdit ? m.lists_addon_dialog_title_edit() : fromIdea ? m.lists_addon_dialog_title_claim() : m.lists_addon_dialog_title_add()}
@@ -445,6 +485,50 @@ export function ListAddonDialog(props: Props) {
 					<form.Field name="imageUrl">
 						{field => {
 							const currentUrl = field.state.value.trim() || null
+
+							// Any other way of choosing an image replaces a staged file.
+							const setImageUrl = (url: string) => {
+								setStagedFile(null)
+								field.handleChange(url)
+							}
+
+							const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+								const file = e.target.files?.[0]
+								e.target.value = ''
+								if (!file) return
+								if (!isEdit) {
+									// The staged file becomes the image, so drop the URL rather
+									// than mirror one that is about to be replaced.
+									setStagedFile(file)
+									field.handleChange('')
+									return
+								}
+								setUploadingImage(true)
+								try {
+									// Pre-shrink so the request fits under the function-runtime body
+									// limit; the server re-processes it anyway.
+									const upload = await resizeImageForUpload(file)
+									const formData = new FormData()
+									// eslint-disable-next-line i18next/no-literal-string -- form field name
+									formData.append('file', upload)
+									// eslint-disable-next-line i18next/no-literal-string -- form field name
+									formData.append('addonId', String(props.addon.id))
+									const result = await uploadListAddonImage({ data: formData })
+									if (result.kind === 'error') {
+										toast.error(m.lists_addon_image_upload_failed({ message: uploadErrorText(result.reason) }))
+										return
+									}
+									field.handleChange(result.value.url)
+									toast.success(m.lists_addon_image_uploaded())
+									// The upload is saved already; refresh the card behind the dialog.
+									applyListEventLocally({ kind: 'addon', listId, addonId: props.addon.id }, { queryClient, router })
+								} catch (err) {
+									toast.error(m.lists_addon_image_upload_failed({ message: errorText(err, m.lists_addon_save_failed()) }))
+								} finally {
+									setUploadingImage(false)
+								}
+							}
+
 							return (
 								<div className="grid gap-2">
 									<Label htmlFor={field.name}>{m.lists_addon_image_label()}</Label>
@@ -456,8 +540,25 @@ export function ListAddonDialog(props: Props) {
 												variant="outline"
 												size="sm"
 												onClick={() => field.handleChange('')}
-												disabled={submitting}
+												disabled={submitting || uploadingImage}
 												className="gap-1.5"
+											>
+												<Trash2 className="size-3" />
+												{m.action_remove()}
+											</Button>
+										</div>
+									)}
+									{stagedFile && (
+										<div className="flex items-center gap-3">
+											{stagedPreview && <img src={stagedPreview} alt="" className="size-16 rounded border object-cover" />}
+											<span className="min-w-0 truncate text-xs text-muted-foreground">{stagedFile.name}</span>
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() => setStagedFile(null)}
+												disabled={submitting}
+												className="shrink-0 gap-1.5"
 											>
 												<Trash2 className="size-3" />
 												{m.action_remove()}
@@ -467,18 +568,35 @@ export function ListAddonDialog(props: Props) {
 									<ImagePicker
 										images={imageCandidates}
 										value={field.state.value}
-										onChange={url => field.handleChange(url)}
-										disabled={formLocked}
+										onChange={setImageUrl}
+										disabled={formLocked || uploadingImage}
 									/>
-									<Input
-										id={field.name}
-										placeholder={m.lists_addon_url_placeholder()}
-										value={field.state.value}
-										onChange={e => field.handleChange(e.target.value)}
-										onBlur={field.handleBlur}
-										disabled={submitting}
-										maxLength={LIMITS.URL}
-									/>
+									<div className="flex gap-2">
+										<Input
+											id={field.name}
+											placeholder={m.lists_addon_url_placeholder()}
+											value={field.state.value}
+											onChange={e => setImageUrl(e.target.value)}
+											onBlur={field.handleBlur}
+											disabled={submitting || uploadingImage}
+											maxLength={LIMITS.URL}
+										/>
+										{storageConfigured && (
+											<>
+												<input type="file" className="hidden" ref={fileInputRef} accept="image/*" onChange={handleFilePick} />
+												<Button
+													type="button"
+													variant="outline"
+													onClick={() => fileInputRef.current?.click()}
+													disabled={formLocked || uploadingImage}
+													className="shrink-0 gap-1.5"
+												>
+													{uploadingImage ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+													{currentUrl || stagedFile ? m.lists_addon_image_replace_button() : m.lists_addon_image_upload_button()}
+												</Button>
+											</>
+										)}
+									</div>
 								</div>
 							)
 						}}
@@ -495,7 +613,7 @@ export function ListAddonDialog(props: Props) {
 						<Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
 							{m.action_cancel()}
 						</Button>
-						<Button type="submit" disabled={submitting}>
+						<Button type="submit" disabled={submitting || uploadingImage}>
 							{submitting ? m.state_saving() : isEdit ? m.action_save() : fromIdea ? m.lists_addon_claim_button() : m.action_add()}
 						</Button>
 					</DialogFooter>
