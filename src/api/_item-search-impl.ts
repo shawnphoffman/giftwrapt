@@ -3,7 +3,7 @@
 // the other `_*-impl.ts` files: `items.ts` only references this from inside a
 // server-fn handler body, so `db` / drizzle ops stay off the client.
 
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm'
+import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 
 import { db, type SchemaDatabase } from '@/db'
 import { items, lists } from '@/db/schema'
@@ -52,18 +52,19 @@ export type SearchMyItemsResult =
 // viewer-facing `'visible'` mode, so archived (revealed) and pending-deletion
 // items are excluded, matching what the owner sees on their lists.
 export async function searchMyItemsImpl(
-	{ userId, query }: { userId: string; query: string },
+	// `listIds` replaces the owned-lists scope with exactly those lists. The
+	// caller has already decided the user may read them (the MCP passes ids
+	// from `getMyListsImpl`); this function does no permission check of its own.
+	{ userId, query, listIds }: { userId: string; query: string; listIds?: Array<number> },
 	dbx: SchemaDatabase = db
 ): Promise<SearchMyItemsResult> {
 	const tokens = tokenizeItemSearchQuery(query)
 	if (tokens.length === 0) return { kind: 'query-too-short', minLength: MIN_ITEM_SEARCH_QUERY_LENGTH }
 
-	const scope = and(
-		eq(lists.ownerId, userId),
-		eq(lists.isActive, true),
-		sql`${lists.subjectDependentId} IS NULL`,
-		visibleItemsWhere('visible')
-	)
+	if (listIds?.length === 0) return { kind: 'ok', items: [], totalMatches: 0, hasAnyItems: false }
+	const scope = listIds
+		? and(inArray(lists.id, listIds), eq(lists.isActive, true), visibleItemsWhere('visible'))
+		: and(eq(lists.ownerId, userId), eq(lists.isActive, true), sql`${lists.subjectDependentId} IS NULL`, visibleItemsWhere('visible'))
 
 	// Every token has to land somewhere on the row - title, list name, or notes -
 	// but they may land in different fields ("bass strap" matches a "Strap" on a

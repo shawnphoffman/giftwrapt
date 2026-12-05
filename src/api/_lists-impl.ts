@@ -188,6 +188,7 @@ export type MyListsResult = {
 	giftIdeas: Array<MyListRow>
 	editable: Array<
 		MyListRow & {
+			ownerId: string
 			ownerName: string | null
 			ownerEmail: string
 			ownerImage: string | null
@@ -774,6 +775,7 @@ export async function getMyListsImpl(userId: string, dbx: SchemaDatabase = db): 
 				subjectDependentId: lists.subjectDependentId,
 				subjectDependentName: sql<string | null>`subject_dep.name`,
 				subjectDependentImage: sql<string | null>`subject_dep.image`,
+				ownerId: lists.ownerId,
 				ownerName: sql<string | null>`owner.name`,
 				ownerEmail: sql<string>`owner.email`,
 				ownerImage: sql<string | null>`owner.image`,
@@ -858,6 +860,7 @@ export async function getMyListsImpl(userId: string, dbx: SchemaDatabase = db): 
 						subjectDependentId: lists.subjectDependentId,
 						subjectDependentName: sql<string | null>`subject_dep.name`,
 						subjectDependentImage: sql<string | null>`subject_dep.image`,
+						ownerId: lists.ownerId,
 						ownerName: sql<string | null>`owner.name`,
 						ownerEmail: sql<string>`owner.email`,
 						ownerImage: sql<string | null>`owner.image`,
@@ -1111,6 +1114,7 @@ export async function getMyListsImpl(userId: string, dbx: SchemaDatabase = db): 
 			giftIdeasTargetDependent: resolveTargetDependent(r.giftIdeasTargetDependentId),
 			subjectDependentId: r.subjectDependentId,
 			itemCount: resolveItemCount(r.type, r.id, r.itemCount),
+			ownerId: r.ownerId,
 			ownerName: r.ownerName,
 			ownerEmail: r.ownerEmail,
 			ownerImage: r.ownerImage,

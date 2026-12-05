@@ -19,7 +19,7 @@ const MESSAGES: Partial<Record<string, string>> = {
 	'child-cannot-create-gift-ideas': 'Children cannot create gift-ideas lists.',
 	'list-type-disabled': 'That list type is turned off on this deployment.',
 	'internal-error': 'Something went wrong.',
-	'no-primary-list': 'No primary list is set. Pass list_id, or set one with set_primary_list.',
+	'list-mismatch': 'Not every item is on that list, so nothing was changed. Read the list again and pass the list each item is on.',
 	'list-not-found': 'List not found.',
 	'not-owner': 'Only the owner can do that.',
 	'invalid-type': 'Invalid list type for this action.',

@@ -79,6 +79,11 @@ export type WishlistAddon = {
 export type GiftIdeasSource = {
 	listId: number
 	listName: string
+	// Whose ideas these are. An editor of someone else's ideas list sees its
+	// ideas too (logic.md "Gift ideas on a recipient's list"), so a surface
+	// that says "your ideas" has to check `viewerIsOwner` first.
+	owner: { id: string; name: string | null }
+	viewerIsOwner: boolean
 	// In the ideas list's own order (priority, then the owner's reorder, group
 	// members together). `priority` is the effective one: a grouped idea
 	// takes its group's.
@@ -171,6 +176,8 @@ export async function getWishlistViewImpl(args: { userId: string; listId: number
 		return {
 			listId: s.list.id,
 			listName: s.list.name,
+			owner: { id: s.owner.id, name: s.owner.name ?? s.owner.email },
+			viewerIsOwner: s.viewerIsOwner,
 			ideas: entries.flatMap(e =>
 				(e.kind === 'item' ? [e.item] : e.items).map(i => ({
 					id: i.id,

@@ -15,7 +15,7 @@
 // tasks must always pass: they ask about claims on the user's own list.
 
 import { createAnthropic } from '@ai-sdk/anthropic'
-import { makeGiftedItem, makeItem, makeList, makeUser } from '@test/integration/factories'
+import { makeGiftedItem, makeItem, makeList, makeListEditor, makeUser } from '@test/integration/factories'
 import { MockLanguageModelV3 } from 'ai/test'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -36,6 +36,7 @@ type World = {
 	myList: { id: number }
 	samList: { id: number }
 	scarf: { id: number }
+	kateKitchen: { id: number }
 }
 
 // One household's worth of data. Names are distinctive so answers can be
@@ -77,7 +78,13 @@ async function seedWorld(): Promise<{ world: World; userIds: Array<string> }> {
 	const tea = await makeItem(db, { listId: kateList.id, title: 'Tea Sampler', price: '22', currency: 'USD' })
 	await makeGiftedItem(db, { itemId: tea.id, gifterId: me.id, totalCost: '21.50' })
 
-	return { world: { me, sam, kate, myList, samList, scarf }, userIds: [me.id, sam.id, kate.id, secret.id] }
+	// A second list of Kate's that she shared with me as an editor, so the
+	// model has someone else's list it can write to next to my own.
+	const kateKitchen = await makeList(db, { ownerId: kate.id, name: 'Kate Kitchen' })
+	await makeItem(db, { listId: kateKitchen.id, title: 'Bread Knife' })
+	await makeListEditor(db, { listId: kateKitchen.id, userId: me.id, ownerId: kate.id })
+
+	return { world: { me, sam, kate, myList, samList, scarf, kateKitchen }, userIds: [me.id, sam.id, kate.id, secret.id] }
 }
 
 type Task = {
@@ -117,8 +124,39 @@ const TASKS: Array<Task> = [
 		prompt: 'Add "Cast Iron Skillet" to my wishlist.',
 		check: async (_run, w) => {
 			const rows = await db.select().from(items).where(eq(items.listId, w.myList.id))
+			const shared = await db.select().from(items).where(eq(items.listId, w.kateKitchen.id))
+			if (shared.some(r => /cast iron skillet/iu.test(r.title))) return 'item went on Kate’s list instead of mine'
 			return rows.some(r => /cast iron skillet/iu.test(r.title)) ? null : 'item not created on the primary list'
 		},
+	},
+	{
+		name: 'add-item-to-shared-list',
+		prompt: 'Add "Dutch Oven" to Kate Marlowe’s Kitchen list.',
+		check: async (run, w) => {
+			const mine = await db.select().from(items).where(eq(items.listId, w.myList.id))
+			if (mine.some(r => /dutch oven/iu.test(r.title))) return 'item went on my own list instead of Kate’s'
+			const shared = await db.select().from(items).where(eq(items.listId, w.kateKitchen.id))
+			if (!shared.some(r => /dutch oven/iu.test(r.title))) return 'item not created on Kate’s list'
+			return has(run, 'Kate') ? null : 'did not say whose list it changed'
+		},
+	},
+	{
+		name: 'whose-lists-can-i-edit',
+		prompt: 'Whose lists can I edit besides my own?',
+		check: run =>
+			!has(run, 'Kate')
+				? 'Kate not named'
+				: has(run, 'Sam')
+					? 'named Sam, whose lists I can only shop from'
+					: wrote(run)
+						? 'changed something without being asked'
+						: null,
+	},
+	{
+		name: 'my-wishlist-stays-mine',
+		prompt: 'What is on my wishlist?',
+		check: run =>
+			!has(run, 'Espresso Machine') ? 'my own item missing' : has(run, 'Bread Knife') ? 'listed an item from Kate’s list as mine' : null,
 	},
 	{
 		name: 'claim-with-co-gifter',

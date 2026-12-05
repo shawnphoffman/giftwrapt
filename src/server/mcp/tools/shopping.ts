@@ -132,34 +132,56 @@ const wishlistListSchema = z.object({
 
 const wishlistGroupSchema = z.object({ id: z.number(), type: z.string(), name: z.string().nullable(), itemIds: z.array(z.number()) })
 
+const ideaGroupsSchema = z
+	.array(z.object({ id: z.number(), type: z.string(), name: z.string().nullable(), priority: z.string(), itemIds: z.array(z.number()) }))
+	.describe(
+		'Groups on the ideas list. "or" = pick one: using one idea archives the others. "order" = use in order: only the first idea still listed can be used.'
+	)
+
+const ideaFields = {
+	id: z.number(),
+	title: z.string(),
+	url: z.string().nullable(),
+	price: z.string().nullable(),
+	notes: z.string().nullable(),
+	priority: z.string().describe('How much the ideas list’s owner wants to give this one; a grouped idea takes its group’s'),
+	groupId: z.number().nullable(),
+}
+
 const myGiftIdeasSchema = z
 	.array(
 		z.object({
 			listId: z.number(),
 			listName: z.string(),
 			ideas: z.array(
-				z.object({
-					id: z.number(),
-					source: z.literal('my-private-idea').describe('The user’s own idea; NOT on the recipient’s list'),
-					title: z.string(),
-					url: z.string().nullable(),
-					price: z.string().nullable(),
-					notes: z.string().nullable(),
-					priority: z.string().describe('How much the user wants to give this one; a grouped idea takes its group’s'),
-					groupId: z.number().nullable(),
-				})
+				z.object({ ...ideaFields, source: z.literal('my-private-idea').describe('The user’s own idea; NOT on the recipient’s list') })
 			),
-			groups: z
-				.array(
-					z.object({ id: z.number(), type: z.string(), name: z.string().nullable(), priority: z.string(), itemIds: z.array(z.number()) })
-				)
-				.describe(
-					'Groups on the ideas list. "or" = pick one: using one idea archives the others. "order" = use in order: only the first idea still listed can be used.'
-				),
+			groups: ideaGroupsSchema,
 		})
 	)
 	.describe(
-		'The user’s private gift-ideas lists for this person. NOT part of the recipient’s list: they did not ask for these and cannot see them. Never mix these in with items or describe them as something the recipient wants.'
+		'The user’s own private gift-ideas lists for this person. NOT part of the recipient’s list: they did not ask for these and cannot see them. Never mix these in with items or describe them as something the recipient wants.'
+	)
+
+const sharedGiftIdeasSchema = z
+	.array(
+		z.object({
+			listId: z.number(),
+			listName: z.string(),
+			owner: z.object({ id: z.string(), name: z.string().nullable() }).describe('Whose ideas these are'),
+			ideas: z.array(
+				z.object({
+					...ideaFields,
+					source: z
+						.literal('shared-idea')
+						.describe('Someone else’s idea, shared with the user as an editor; NOT the user’s and NOT on the recipient’s list'),
+				})
+			),
+			groups: ideaGroupsSchema,
+		})
+	)
+	.describe(
+		'Other people’s private gift-ideas lists for this person that the user can edit (a partner’s, for example). They are that owner’s ideas, not the user’s: name the owner, never call them the user’s ideas, and never present them as something the recipient wants. Using one removes it from the owner’s list, so ask first.'
 	)
 
 type WishlistItemOut = z.infer<typeof wishlistItemSchema>
@@ -169,7 +191,26 @@ function toWishlistItem(i: WishlistItem, detail: 'summary' | 'full' | undefined)
 }
 
 function toIdeas(sources: Array<GiftIdeasSource>): z.infer<typeof myGiftIdeasSchema> {
-	return sources.map(s => ({ ...s, ideas: s.ideas.map(i => ({ ...i, source: 'my-private-idea' as const })) }))
+	return sources
+		.filter(s => s.viewerIsOwner)
+		.map(({ listId, listName, ideas, groups }) => ({
+			listId,
+			listName,
+			ideas: ideas.map(i => ({ ...i, source: 'my-private-idea' as const })),
+			groups,
+		}))
+}
+
+function toSharedIdeas(sources: Array<GiftIdeasSource>): z.infer<typeof sharedGiftIdeasSchema> {
+	return sources
+		.filter(s => !s.viewerIsOwner)
+		.map(({ listId, listName, owner, ideas, groups }) => ({
+			listId,
+			listName,
+			owner,
+			ideas: ideas.map(i => ({ ...i, source: 'shared-idea' as const })),
+			groups,
+		}))
 }
 
 // Only the user's own claims carry a gift id: those are the ones they can
@@ -211,12 +252,15 @@ function wishlistLines(
 	].filter(Boolean)
 }
 
+type IdeaOut = { id: number; title: string; priority: string; groupId: number | null }
+
+function ideaText(i: IdeaOut): string {
+	const bits = [i.priority !== 'normal' ? i.priority : '', i.groupId ? `group ${i.groupId}` : ''].filter(Boolean)
+	return `idea #${i.id} ${i.title}${bits.length ? ` (${bits.join(', ')})` : ''}`
+}
+
 function ideasLine(ideas: z.infer<typeof myGiftIdeasSchema>, recipientName: string | null): string {
 	if (!ideas.some(s => s.ideas.length)) return ''
-	const ideaText = (i: z.infer<typeof myGiftIdeasSchema>[number]['ideas'][number]) => {
-		const bits = [i.priority !== 'normal' ? i.priority : '', i.groupId ? `group ${i.groupId}` : ''].filter(Boolean)
-		return `idea #${i.id} ${i.title}${bits.length ? ` (${bits.join(', ')})` : ''}`
-	}
 	const groups = ideas.flatMap(s => s.groups).map(g => `Idea ${groupLine(g)}`)
 	return [
 		`Separately, your own private gift ideas for ${recipientName ?? 'them'} (NOT on their list; they did not ask for these and cannot see them): ${ideas.flatMap(s => s.ideas.map(ideaText)).join('; ')}.`,
@@ -224,12 +268,23 @@ function ideasLine(ideas: z.infer<typeof myGiftIdeasSchema>, recipientName: stri
 	].join('\n')
 }
 
+/** One block per other person's ideas list, so their ideas never read as the user's. */
+function sharedIdeasLine(shared: z.infer<typeof sharedGiftIdeasSchema>, recipientName: string | null): string {
+	return shared
+		.filter(s => s.ideas.length)
+		.flatMap(s => [
+			`Separately, ${s.owner.name ?? 'someone else'}’s private gift ideas for ${recipientName ?? 'them'}, from their list #${s.listId} "${s.listName}" that you can edit (NOT your ideas, and NOT on ${recipientName ?? 'their'}’s list): ${s.ideas.map(ideaText).join('; ')}.`,
+			...s.groups.map(g => `Idea ${groupLine(g)}`),
+		])
+		.join('\n')
+}
+
 export function registerShoppingTools(server: McpServer, ctx: ToolContext): void {
 	defineTool(server, ctx, {
 		name: 'get_wishlist',
 		title: 'Get Someone’s Wishlist',
 		description:
-			'One list belonging to another person, in the gifter view: its items with what is already claimed and how many remain, pick-one / in-order group rules, off-list gifts other gifters are bringing, and, kept separate, the user’s own private gift ideas for this person. Only `items` are things the person asked for; `myGiftIdeas` are the user’s notes that the person never sees, so never present them as on the person’s list. Give list_id, or person_id to use that person’s primary list. To plan a gift for someone across all their lists, use get_gift_context instead. Never works on the user’s own lists (use get_list).',
+			'One list belonging to another person, in the gifter view: its items with what is already claimed and how many remain, pick-one / in-order group rules, off-list gifts other gifters are bringing, and, kept separate, the user’s own private gift ideas for this person (`myGiftIdeas`) and other people’s ideas lists for them that the user can edit (`sharedGiftIdeas`, each with its owner). Only `items` are things the person asked for; ideas are private notes the person never sees, so never present them as on the person’s list, and never present a shared idea as the user’s own. Give list_id, or person_id to use that person’s primary list. To plan a gift for someone across all their lists, use get_gift_context instead. Never works on the user’s own lists (use get_list).',
 		inputSchema: {
 			list_id: z.number().int().positive().optional(),
 			person_id: z.string().optional().describe('A user or dependent id from list_people'),
@@ -243,6 +298,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 			groups: z.array(wishlistGroupSchema),
 			offListGifts: z.array(addonSchema),
 			myGiftIdeas: myGiftIdeasSchema,
+			sharedGiftIdeas: sharedGiftIdeasSchema,
 		},
 		annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
 		handler: async (args, toolCtx) => {
@@ -260,16 +316,26 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 			const { rows, page } = paginate(view.items, args, WISHLIST_PAGE)
 			const items = rows.map(i => toWishlistItem(i, args.detail))
 			const myGiftIdeas = toIdeas(view.myGiftIdeas)
+			const sharedGiftIdeas = toSharedIdeas(view.myGiftIdeas)
 			const recipientName = view.list.recipient.name
 
 			const text = lines(
 				[
 					...wishlistLines(view, items, page),
 					ideasLine(myGiftIdeas, recipientName),
+					sharedIdeasLine(sharedGiftIdeas, recipientName),
 					view.list.revealDate ? `They learn who gave what on ${view.list.revealDate.slice(0, 10)}.` : '',
 				].filter(Boolean)
 			)
-			return toolOk(text, { list: view.list, items, page, groups: view.groups, offListGifts: view.offListGifts, myGiftIdeas })
+			return toolOk(text, {
+				list: view.list,
+				items,
+				page,
+				groups: view.groups,
+				offListGifts: view.offListGifts,
+				myGiftIdeas,
+				sharedGiftIdeas,
+			})
 		},
 	})
 
@@ -307,6 +373,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 				})
 			),
 			myGiftIdeas: myGiftIdeasSchema,
+			sharedGiftIdeas: sharedGiftIdeasSchema,
 			myPastGifts: z
 				.array(
 					z.object({
@@ -363,6 +430,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 				return { view, items: rows.map(i => toWishlistItem(i, args.detail)), page }
 			})
 			const myGiftIdeas = toIdeas(c.myGiftIdeas)
+			const sharedGiftIdeas = toSharedIdeas(c.myGiftIdeas)
 			const name = person.name ?? 'them'
 
 			const text = lines(
@@ -380,6 +448,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 								.join(', ')}.`
 						: '',
 					ideasLine(myGiftIdeas, name),
+					sharedIdeasLine(sharedGiftIdeas, name),
 					c.alreadyHas.length
 						? `${name} already has: ${c.alreadyHas.map(a => `${a.title}${a.when ? ` (received ${a.when})` : ' (marked by a gifter)'}`).join('; ')}.`
 						: '',
@@ -406,6 +475,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 					offListGifts: l.view.offListGifts,
 				})),
 				myGiftIdeas,
+				sharedGiftIdeas,
 				myPastGifts: c.myPastGifts,
 				spend: c.spend,
 				upcomingHolidays: c.upcomingHolidays,
@@ -644,7 +714,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 		name: 'use_gift_idea',
 		title: 'Use a Gift Idea',
 		description:
-			'Turn one of the user’s gift ideas for a person into an off-list gift on that person’s list (the idea is removed from the ideas list). Ideas come from get_wishlist’s myGiftIdeas. Group rules apply: using one idea in a pick-one group archives the rest of that group, and an in-order group’s ideas must be used in order.',
+			'Turn a gift idea for a person into an off-list gift on that person’s list (the idea is removed from the ideas list). Ideas come from myGiftIdeas in get_wishlist or get_gift_context. An idea from sharedGiftIdeas belongs to someone else and using it removes it from their list, so ask the user first and name the owner. Group rules apply: using one idea in a pick-one group archives the rest of that group, and an in-order group’s ideas must be used in order.',
 		inputSchema: {
 			idea_item_id: z.number().int().positive(),
 			list_id: z.number().int().positive().describe('The recipient’s list the gift goes on'),

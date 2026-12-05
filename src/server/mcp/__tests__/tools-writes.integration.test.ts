@@ -73,9 +73,6 @@ describe('MCP write tools', () => {
 		createdUserIds.push(me.id)
 		const { client, close } = await connect(me.id)
 		try {
-			const noPrimary = await call(client, 'add_item', { title: 'Orphan' })
-			expect(code(noPrimary)).toBe('no-primary-list')
-
 			const created = await call(client, 'create_list', { name: 'My Wishes', type: 'wishlist' })
 			expect(created.isError).toBeFalsy()
 			const listId = (created.structuredContent as { list: { id: number } }).list.id
@@ -83,16 +80,30 @@ describe('MCP write tools', () => {
 			const primary = await call(client, 'set_primary_list', { list_id: listId })
 			expect(primary.isError).toBeFalsy()
 
-			const added = await call(client, 'add_item', { title: 'Headphones', price: '199', currency: 'USD', priority: 'high' })
+			// No list named: refused before anything is written. There is no
+			// fallback to the primary list.
+			const noList = await call(client, 'add_item', { title: 'Orphan' }).catch(() => ({ isError: true }) as ToolResult)
+			expect(noList.isError).toBe(true)
+			expect(await db.query.items.findFirst({ where: eq(items.listId, listId) })).toBeUndefined()
+
+			const added = await call(client, 'add_item', {
+				list_id: listId,
+				title: 'Headphones',
+				price: '199',
+				currency: 'USD',
+				priority: 'high',
+			})
 			expect(added.isError).toBeFalsy()
+			expect(added.content[0]?.text).toContain(`list #${listId} "My Wishes" (yours)`)
+			expect((added.structuredContent as { list: { role: string } }).list.role).toBe('owner')
 			const item = (added.structuredContent as { item: { id: number; listId: number; priceFormatted: string }; enriched: boolean }).item
 			expect(item.listId).toBe(listId)
 			expect(item.priceFormatted).toBe('$199.00')
 			expect((added.structuredContent as { enriched: boolean }).enriched).toBe(false)
 
-			const badUrl = await call(client, 'add_item', { url: 'not a url' })
+			const badUrl = await call(client, 'add_item', { list_id: listId, url: 'not a url' })
 			expect(code(badUrl)).toBe('invalid-url')
-			const noUrlNoTitle = await call(client, 'add_item', {})
+			const noUrlNoTitle = await call(client, 'add_item', { list_id: listId })
 			expect(code(noUrlNoTitle)).toBe('invalid-input')
 
 			const updated = await call(client, 'update_item', { item_id: item.id, title: 'Noise-cancelling headphones', notes: 'Black' })
@@ -106,8 +117,9 @@ describe('MCP write tools', () => {
 			const renamed = await call(client, 'update_list', { list_id: listId, name: 'Wishes 2026', description: 'Updated' })
 			expect(renamed.isError).toBeFalsy()
 
-			const deletedItem = await call(client, 'delete_item', { item_id: item.id })
+			const deletedItem = await call(client, 'delete_item', { item_id: item.id, list_id: listId })
 			expect(deletedItem.isError).toBeFalsy()
+			expect(deletedItem.content[0]?.text).toContain('(yours)')
 			const gone = await db.query.items.findFirst({ where: eq(items.id, item.id) })
 			expect(gone).toBeUndefined()
 
@@ -125,11 +137,11 @@ describe('MCP write tools', () => {
 		const { client, close } = await connect(me.id)
 		try {
 			await setImportEnabled(false)
-			const refused = await call(client, 'add_items', { items: [{ title: 'A' }] })
+			const refused = await call(client, 'add_items', { list_id: list.id, items: [{ title: 'A' }] })
 			expect(code(refused)).toBe('feature-disabled')
 
 			await setImportEnabled(true)
-			const res = await call(client, 'add_items', { items: [{ title: 'A' }, { title: 'B', price: '5' }] })
+			const res = await call(client, 'add_items', { list_id: list.id, items: [{ title: 'A' }, { title: 'B', price: '5' }] })
 			expect(res.isError).toBeFalsy()
 			const data = res.structuredContent as { items: Array<{ listId: number }>; enqueued: number }
 			expect(data.items).toHaveLength(2)
@@ -184,10 +196,17 @@ describe('MCP write tools', () => {
 			const deletedGroup = await call(client, 'delete_item_group', { group_id: groupId })
 			expect(deletedGroup.isError).toBeFalsy()
 
-			const moved = await call(client, 'move_items', { item_ids: [third.id], target_list_id: other.id })
+			// The wrong source list changes nothing.
+			const wrongSource = await call(client, 'move_items', { item_ids: [third.id], from_list_id: other.id, target_list_id: other.id })
+			expect(code(wrongSource)).toBe('list-mismatch')
+			const moved = await call(client, 'move_items', { item_ids: [third.id], from_list_id: list.id, target_list_id: other.id })
 			expect((moved.structuredContent as { moved: number }).moved).toBe(1)
 
-			const archived = await call(client, 'archive_items', { item_ids: [claimed.id] })
+			const wrongList = await call(client, 'archive_items', { item_ids: [claimed.id], list_id: other.id })
+			expect(code(wrongList)).toBe('list-mismatch')
+			const stillHidden = await db.query.items.findFirst({ where: eq(items.id, claimed.id), columns: { isArchived: true } })
+			expect(stillHidden?.isArchived).toBe(false)
+			const archived = await call(client, 'archive_items', { item_ids: [claimed.id], list_id: list.id })
 			expect((archived.structuredContent as { updated: number }).updated).toBe(1)
 			const claimRows = await db.select({ id: giftedItems.id }).from(giftedItems).where(eq(giftedItems.itemId, claimed.id))
 			expect(claimRows).toHaveLength(1)
@@ -206,7 +225,7 @@ describe('MCP write tools', () => {
 		try {
 			expect(code(await call(client, 'add_item', { list_id: theirs.id, title: 'Sneaky' }))).toBe('not-authorized')
 			expect(code(await call(client, 'update_item', { item_id: theirItem.id, title: 'Sneaky' }))).toBe('not-authorized')
-			expect(code(await call(client, 'delete_item', { item_id: theirItem.id }))).toBe('not-authorized')
+			expect(code(await call(client, 'delete_item', { item_id: theirItem.id, list_id: theirs.id }))).toBe('not-authorized')
 			expect(code(await call(client, 'update_list', { list_id: theirs.id, name: 'Sneaky' }))).toBe('not-authorized')
 			expect(code(await call(client, 'delete_list', { list_id: theirs.id }))).toBe('not-owner')
 			expect(code(await call(client, 'preview_url', { url: 'ftp://nope' }))).toBe('invalid-url')

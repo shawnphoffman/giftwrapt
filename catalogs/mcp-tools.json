@@ -10,7 +10,7 @@
 	{
 		"name": "add_item",
 		"title": "Add Item",
-		"description": "Add one item to a list the user owns or can edit (defaults to their primary list). Give a title, a product URL, or both. With a URL the page is read to fill in the title, price, and image unless enrich is false; pass your own values to override what the page says.",
+		"description": "Add one item to a list the user owns or can edit. list_id is required, and the result says whose list it went on. Give a title, a product URL, or both. With a URL the page is read to fill in the title, price, and image unless enrich is false; pass your own values to override what the page says.",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": true
@@ -18,7 +18,7 @@
 	{
 		"name": "add_items",
 		"title": "Add Many Items",
-		"description": "Add several items at once (a brain dump or a pasted list). Each needs a title or a URL. URLs are enriched in the background by the import queue rather than while you wait. Requires the deployment’s import feature.",
+		"description": "Add several items at once (a brain dump or a pasted list) to one list. list_id is required, and the result says whose list they went on. Each item needs a title or a URL. URLs are enriched in the background by the import queue rather than while you wait. Requires the deployment’s import feature.",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": true
@@ -42,7 +42,7 @@
 	{
 		"name": "archive_items",
 		"title": "Mark Items Received",
-		"description": "Archive items on the user’s own list to mark them received. This REVEALS who gave each gift to the user, so only do it after the occasion, when they ask. Pass archived false to undo.",
+		"description": "Archive items on one list to mark them received. list_id is required and every item must be on it. This REVEALS who gave each gift to the list’s recipient, so only do it after the occasion, when the user asks, and never on someone else’s list unless they asked for that list by name. Pass archived false to undo.",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": false
@@ -90,7 +90,7 @@
 	{
 		"name": "delete_item",
 		"title": "Delete Item",
-		"description": "Remove an item from one of the user’s lists. If a gifter had already claimed it, the item quietly enters a pending-deletion state and the gifter is alerted; the user never sees that difference. Confirm with the user first.",
+		"description": "Remove an item from a list the user owns or can edit. list_id is required and must be the list the item is on. If a gifter had already claimed it, the item quietly enters a pending-deletion state and the gifter is alerted; the user never sees that difference. Confirm with the user first, naming whose list it is.",
 		"access": "write",
 		"destructive": true,
 		"readsTheWeb": false
@@ -138,7 +138,7 @@
 	{
 		"name": "get_list",
 		"title": "Get List",
-		"description": "A list the user owns or can edit, with its items, item groups, and reveal schedule. Owner view: claims are never included, so never guess whether something was bought. A giftideas list holds the user’s private ideas for someone else, not things that person asked for. Use get_wishlist for other people’s lists.",
+		"description": "A list the user owns or can edit, with its items, item groups, and reveal schedule. The result says whose list it is (role, owner, forPerson): when role is not owner it is someone else’s list, so say so and never call it the user’s. Owner view: claims are never included, so never guess whether something was bought. A giftideas list holds its owner’s private ideas for someone else, not things that person asked for. Use get_wishlist to shop from other people’s lists.",
 		"access": "read",
 		"destructive": false,
 		"readsTheWeb": false
@@ -154,7 +154,7 @@
 	{
 		"name": "get_wishlist",
 		"title": "Get Someone’s Wishlist",
-		"description": "One list belonging to another person, in the gifter view: its items with what is already claimed and how many remain, pick-one / in-order group rules, off-list gifts other gifters are bringing, and, kept separate, the user’s own private gift ideas for this person. Only `items` are things the person asked for; `myGiftIdeas` are the user’s notes that the person never sees, so never present them as on the person’s list. Give list_id, or person_id to use that person’s primary list. To plan a gift for someone across all their lists, use get_gift_context instead. Never works on the user’s own lists (use get_list).",
+		"description": "One list belonging to another person, in the gifter view: its items with what is already claimed and how many remain, pick-one / in-order group rules, off-list gifts other gifters are bringing, and, kept separate, the user’s own private gift ideas for this person (`myGiftIdeas`) and other people’s ideas lists for them that the user can edit (`sharedGiftIdeas`, each with its owner). Only `items` are things the person asked for; ideas are private notes the person never sees, so never present them as on the person’s list, and never present a shared idea as the user’s own. Give list_id, or person_id to use that person’s primary list. To plan a gift for someone across all their lists, use get_gift_context instead. Never works on the user’s own lists (use get_list).",
 		"access": "read",
 		"destructive": false,
 		"readsTheWeb": false
@@ -186,7 +186,7 @@
 	{
 		"name": "list_my_lists",
 		"title": "My Lists",
-		"description": "Every list the user can edit: their own (wishlists, birthday, Christmas, holiday, gift-ideas), lists shared with them as an editor, and lists belonging to children or dependents they manage. Owner view: never includes claims.",
+		"description": "Every list the user can edit, grouped by whose it is: their own (role owner), lists someone shared with them as an editor, and lists of children or dependents they manage. Use scope \"others\" to answer \"whose lists can I edit?\", and \"mine\" for only their own. Each list’s role and forPerson say whose it is; a list that is not role owner belongs to that other person. Owner view: never includes claims.",
 		"access": "read",
 		"destructive": false,
 		"readsTheWeb": false
@@ -234,7 +234,7 @@
 	{
 		"name": "move_items",
 		"title": "Move Items",
-		"description": "Move items to another list the user can edit. Moving between lists of different types (for example wishlist to gift-ideas) clears any claims gifters had made, so confirm with the user first.",
+		"description": "Move items from one list the user can edit to another. from_list_id is required and every item must be on it. The result names both lists and whose they are: moving between the user’s own list and someone else’s changes who the item belongs to, so only do that when the user asked for it. Moving between lists of different types (for example wishlist to gift-ideas) clears any claims gifters had made, so confirm with the user first.",
 		"access": "write",
 		"destructive": true,
 		"readsTheWeb": false
@@ -258,7 +258,7 @@
 	{
 		"name": "search_my_items",
 		"title": "Search My Items",
-		"description": "Find items across every list the user owns by words in the title or notes. Results from gift-ideas lists (isGiftIdea true) are the user’s private ideas for someone else, not things the user or that person asked for.",
+		"description": "Find items by words in the title or notes. By default only on lists the user owns. Pass scope \"others\" to search the other people’s lists they can edit, or \"all\" for both. Every result says whose list it is on (role, forPerson). Results from gift-ideas lists (isGiftIdea true) are that list owner’s private ideas for someone else, not things anyone asked for.",
 		"access": "read",
 		"destructive": false,
 		"readsTheWeb": false
@@ -274,7 +274,7 @@
 	{
 		"name": "set_item_availability",
 		"title": "Set Item Availability",
-		"description": "Mark an item unavailable (sold out, discontinued) so gifters skip it, or available again.",
+		"description": "Mark an item unavailable (sold out, discontinued) so gifters skip it, or available again. Pass list_id to be sure the item is on the list you mean; the result says whose list it is on.",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": false
@@ -314,7 +314,7 @@
 	{
 		"name": "update_item",
 		"title": "Update Item",
-		"description": "Change an item’s title, URL, price, notes, priority, quantity, or image. Pass null to clear a nullable field. Only fields you pass change.",
+		"description": "Change an item’s title, URL, price, notes, priority, quantity, or image. Pass null to clear a nullable field. Only fields you pass change. Pass list_id to be sure the item is on the list you mean; the result says whose list it is on.",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": false
@@ -346,7 +346,7 @@
 	{
 		"name": "use_gift_idea",
 		"title": "Use a Gift Idea",
-		"description": "Turn one of the user’s gift ideas for a person into an off-list gift on that person’s list (the idea is removed from the ideas list). Ideas come from get_wishlist’s myGiftIdeas. Group rules apply: using one idea in a pick-one group archives the rest of that group, and an in-order group’s ideas must be used in order.",
+		"description": "Turn a gift idea for a person into an off-list gift on that person’s list (the idea is removed from the ideas list). Ideas come from myGiftIdeas in get_wishlist or get_gift_context. An idea from sharedGiftIdeas belongs to someone else and using it removes it from their list, so ask the user first and name the owner. Group rules apply: using one idea in a pick-one group archives the rest of that group, and an in-order group’s ideas must be used in order.",
 		"access": "write",
 		"destructive": true,
 		"readsTheWeb": false
