@@ -29,7 +29,14 @@ export default defineConfig({
 					name: 'unit',
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{ts,tsx}'],
-					exclude: ['**/node_modules/**', '**/dist/**', '.claude/**', 'src/**/*.integration.test.ts', 'src/**/*.pg.test.ts'],
+					exclude: [
+						'**/node_modules/**',
+						'**/dist/**',
+						'.claude/**',
+						'src/**/*.integration.test.ts',
+						'src/**/*.pg.test.ts',
+						'src/**/*oracle*.test.ts',
+					],
 					// @t3-oss/env-core validates env at module load. Some unit tests
 					// transitively import modules that touch `@/env`; supplying
 					// synthetic values here keeps validation from blowing up
@@ -59,6 +66,26 @@ export default defineConfig({
 						BETTER_AUTH_SECRET: 'integration-test-secret',
 						// CRON_SECRET requires >=32 chars per env.ts validator.
 						CRON_SECRET: 'integration-test-cron-secret-padding-x',
+						LOG_LEVEL: 'silent',
+					},
+				},
+			},
+			{
+				// Oracles: generated sequences of actions run against the real
+				// impls on pglite and compared with an independent model. Same
+				// harness as `integration`; its own project (`pnpm test:oracle`)
+				// because one file runs hundreds of histories.
+				extends: true,
+				test: {
+					name: 'oracle',
+					environment: 'node',
+					include: ['src/**/__tests__/**/*oracle*.test.ts'],
+					setupFiles: ['./test/integration/setup.ts'],
+					testTimeout: 300_000,
+					env: {
+						DATABASE_URL: 'postgres://test/test',
+						BETTER_AUTH_SECRET: 'oracle-test-secret',
+						CRON_SECRET: 'oracle-test-cron-secret-padding-xxxxx',
 						LOG_LEVEL: 'silent',
 					},
 				},
