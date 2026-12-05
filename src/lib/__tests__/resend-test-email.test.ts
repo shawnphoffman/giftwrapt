@@ -52,9 +52,11 @@ vi.mock('@/emails/intelligence-operator-digest', () => ({
 
 const sendMock = vi.fn()
 vi.mock('resend', () => ({
-	Resend: vi.fn().mockImplementation(() => ({
-		emails: { send: sendMock },
-	})),
+	// A regular function, not an arrow: the code under test calls `new Resend()`,
+	// and Vitest 4 no longer lets an arrow-function mock be constructed.
+	Resend: vi.fn().mockImplementation(function () {
+		return { emails: { send: sendMock } }
+	}),
 }))
 
 describe('sendTestEmail error propagation', () => {

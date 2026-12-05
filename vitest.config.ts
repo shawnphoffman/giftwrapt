@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
+import { playwright } from '@vitest/browser-playwright'
 import viteTsConfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 
@@ -106,7 +107,7 @@ export default defineConfig({
 					name: 'storybook',
 					browser: {
 						enabled: true,
-						provider: 'playwright',
+						provider: playwright(),
 						headless: true,
 						instances: [{ browser: 'chromium' }],
 					},
