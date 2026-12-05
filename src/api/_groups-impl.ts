@@ -136,10 +136,12 @@ export async function placeItemsInGroup(
 		where: eq(itemGroups.id, args.groupId),
 		columns: { priority: true },
 	})
-	const memberWhere =
-		args.joiningItemIds.length > 0
-			? and(eq(items.groupId, args.groupId), notInArray(items.id, [...args.joiningItemIds]))
-			: eq(items.groupId, args.groupId)
+	// A pending-deletion member is gone as far as the recipient knows (they
+	// deleted it; the row lives on for the gifter). Counting it here would
+	// give the next member a different position than if it had been
+	// unclaimed and hard-deleted, which tells the recipient it was claimed.
+	const inGroup = and(eq(items.groupId, args.groupId), visibleItemsWhere('editable'))
+	const memberWhere = args.joiningItemIds.length > 0 ? and(inGroup, notInArray(items.id, [...args.joiningItemIds])) : inGroup
 	const members = await dbx.select({ id: items.id, groupSortOrder: items.groupSortOrder }).from(items).where(memberWhere)
 
 	if (group && members.length === 0 && group.priority === 'normal' && args.joiningPriorities.length > 0) {
@@ -289,8 +291,11 @@ export async function assignItemsToGroupImpl(args: {
 }): Promise<AssignItemsResult> {
 	const { userId, input: data, dbx = db } = args
 
+	// Pending-deletion items are not-found to the recipient, like every other
+	// recipient-side item mutation: an `ok` here would tell them the item
+	// they deleted had a claim.
 	const itemRows = await dbx.query.items.findMany({
-		where: inArray(items.id, data.itemIds),
+		where: and(inArray(items.id, data.itemIds), visibleItemsWhere('editable')),
 		columns: { id: true, listId: true, groupId: true, priority: true },
 	})
 	if (itemRows.length !== data.itemIds.length) return { kind: 'error', reason: 'not-found' }
