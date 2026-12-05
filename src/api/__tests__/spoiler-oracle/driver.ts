@@ -127,7 +127,7 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 				.innerJoin(items, eq(items.id, giftedItems.itemId))
 				.where(eq(items.listId, list.id))
 			const claims: Array<ClaimFact> = rows
-				.map(row => ({ slot: slotOfTitle(row.title), gifter: row.gifterId === gifters[0].id ? 0 : 1, quantity: row.quantity }))
+				.map((row): ClaimFact => ({ slot: slotOfTitle(row.title), gifter: row.gifterId === gifters[0].id ? 0 : 1, quantity: row.quantity }))
 				.sort((a, b) => a.slot - b.slot || a.gifter - b.gifter)
 			const pendingDeletion = [...new Set(rows.filter(row => row.pendingDeletionAt !== null).map(row => slotOfTitle(row.title)))].sort(
 				(a, b) => a - b
