@@ -315,12 +315,14 @@ export function CreateListDialog({ open, onOpenChange }: Props) {
 											<SelectContent>
 												{(customHolidays ?? []).map(h => (
 													<SelectItem key={h.id} value={h.id}>
-														{h.nextOccurrenceIso
-															? m.lists_form_holiday_option_dated({
-																	title: h.title,
-																	date: formatHolidayDate(new Date(h.nextOccurrenceIso)),
-																})
-															: h.title}
+														<span className="truncate">
+															{h.nextOccurrenceIso
+																? m.lists_form_holiday_option_dated({
+																		title: h.title,
+																		date: formatHolidayDate(new Date(h.nextOccurrenceIso)),
+																	})
+																: h.title}
+														</span>
 													</SelectItem>
 												))}
 											</SelectContent>
