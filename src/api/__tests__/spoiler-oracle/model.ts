@@ -7,10 +7,14 @@
 // it reads them in two places:
 //   1. Received gifts, for items the recipient has revealed. That is the
 //      reveal working as intended.
-//   2. `hasHiddenClaim` in the pick-one cascade. That is a documented
-//      exception to the law (logic.md, "Revealing the pick archives the rest
-//      of an `or` group"): a sibling with a hidden claim keeps the group as
-//      it is, so the recipient can tell that some sibling is claimed.
+//   2. `hasHiddenClaim` in the pick-one cascade. That is the one exception to
+//      the law, kept on purpose (logic.md, "The spoiler oracle" and
+//      "Revealing the pick archives the rest of an `or` group"): a sibling
+//      with a hidden claim keeps the group as it is, so the recipient can
+//      tell that some sibling is claimed. The alternative is archiving the
+//      rest and revealing that second gift early. Do not "fix" this in the
+//      model: the history "a revealed pick beside a member with a hidden
+//      claim" requires production to keep the group in place.
 // Everything else the recipient is sent is computed with no claim data.
 
 import type { Plan, Step } from './history'
