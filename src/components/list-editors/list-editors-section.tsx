@@ -99,7 +99,7 @@ export function ListEditorsSection({ listId, editors, addableUsers }: Props) {
 				) : (
 					<div className="flex items-center gap-2">
 						<Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={submitting}>
-							<SelectTrigger id="add-editor-select" className="w-full flex-1">
+							<SelectTrigger id="add-editor-select" className="w-full min-w-0 flex-1">
 								<SelectValue placeholder={m.lists_editors_select_placeholder()} />
 							</SelectTrigger>
 							<SelectContent>
