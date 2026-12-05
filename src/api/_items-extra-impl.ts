@@ -592,26 +592,29 @@ export async function setItemsPriorityImpl(args: {
 export async function reorderItemsImpl(args: {
 	userId: string
 	input: z.infer<typeof ReorderItemsInputSchema>
+	dbx?: SchemaDatabase
 }): Promise<ReorderItemsResult> {
-	const { userId, input: data } = args
+	const { userId, input: data, dbx = db } = args
 
-	const list = await db.query.lists.findFirst({
+	const list = await dbx.query.lists.findFirst({
 		where: eq(lists.id, data.listId),
 		columns: { id: true, ownerId: true, subjectDependentId: true, isPrivate: true, isActive: true },
 	})
 	if (!list) return { kind: 'error', reason: 'not-found' }
-	const perm = await canEditListAsAnyone(userId, list)
+	const perm = await canEditListAsAnyone(userId, list, dbx)
 	if (!perm.ok) return { kind: 'error', reason: 'not-authorized' }
 
 	const ids = data.updates.map(u => u.itemId)
-	const rows = await db.query.items.findMany({
-		where: inArray(items.id, ids),
+	// Pending-deletion items are not-found to the recipient: an `ok` here
+	// would tell them the item they deleted had a claim.
+	const rows = await dbx.query.items.findMany({
+		where: and(inArray(items.id, ids), visibleItemsWhere('editable')),
 		columns: { id: true, listId: true },
 	})
 	if (rows.length !== ids.length) return { kind: 'error', reason: 'not-found' }
 	if (rows.some(r => r.listId !== data.listId)) return { kind: 'error', reason: 'mixed-lists' }
 
-	await db.transaction(async tx => {
+	await dbx.transaction(async tx => {
 		for (const u of data.updates) {
 			await tx
 				.update(items)
@@ -626,21 +629,23 @@ export async function reorderItemsImpl(args: {
 export async function reorderListEntriesImpl(args: {
 	userId: string
 	input: z.infer<typeof ReorderEntriesInputSchema>
+	dbx?: SchemaDatabase
 }): Promise<ReorderEntriesResult> {
-	const { userId, input: data } = args
+	const { userId, input: data, dbx = db } = args
 
-	const list = await db.query.lists.findFirst({
+	const list = await dbx.query.lists.findFirst({
 		where: eq(lists.id, data.listId),
 		columns: { id: true, ownerId: true, subjectDependentId: true, isPrivate: true, isActive: true },
 	})
 	if (!list) return { kind: 'error', reason: 'not-found' }
-	const perm = await canEditListAsAnyone(userId, list)
+	const perm = await canEditListAsAnyone(userId, list, dbx)
 	if (!perm.ok) return { kind: 'error', reason: 'not-authorized' }
 
 	if (data.items.length > 0) {
 		const itemIds = data.items.map(u => u.itemId)
-		const itemRows = await db.query.items.findMany({
-			where: inArray(items.id, itemIds),
+		// Pending-deletion items are not-found here too, as in reorderItems.
+		const itemRows = await dbx.query.items.findMany({
+			where: and(inArray(items.id, itemIds), visibleItemsWhere('editable')),
 			columns: { id: true, listId: true },
 		})
 		if (itemRows.length !== itemIds.length) return { kind: 'error', reason: 'not-found' }
@@ -649,7 +654,7 @@ export async function reorderListEntriesImpl(args: {
 
 	if (data.groups.length > 0) {
 		const groupIds = data.groups.map(u => u.groupId)
-		const groupRows = await db.query.itemGroups.findMany({
+		const groupRows = await dbx.query.itemGroups.findMany({
 			where: inArray(itemGroups.id, groupIds),
 			columns: { id: true, listId: true },
 		})
@@ -657,7 +662,7 @@ export async function reorderListEntriesImpl(args: {
 		if (groupRows.some(r => r.listId !== data.listId)) return { kind: 'error', reason: 'mixed-lists' }
 	}
 
-	await db.transaction(async tx => {
+	await dbx.transaction(async tx => {
 		for (const u of data.items) {
 			await tx
 				.update(items)
