@@ -17,6 +17,7 @@ import { notifyListEvent } from '@/lib/list-event-bus'
 import { claimsCreatedTotal, claimsDeletedTotal } from '@/lib/observability/metrics'
 import { notBanned, ownersHidingFrom } from '@/lib/people'
 import { canViewList } from '@/lib/permissions'
+import { claimEditAccess } from '@/lib/purchase-access'
 import { isUserBanned } from '@/lib/user-ban'
 import { LIMITS } from '@/lib/validation/limits'
 
@@ -322,18 +323,6 @@ export type UpdateGiftResult =
 	| { kind: 'error'; reason: 'not-found' | 'not-yours' }
 	| { kind: 'error'; reason: 'over-claim'; remaining: number }
 
-// True when `actorId` is the claim's primary gifter or that gifter's partner
-// (either partnership direction). Partners share a gifter unit, so a partner may
-// edit a claim's metadata (cost / notes / quantity). Unclaim stays primary-only.
-async function isPrimaryOrPartner(actorId: string, primaryId: string, dbx: SchemaDatabase): Promise<boolean> {
-	if (actorId === primaryId) return true
-	const [actor, primary] = await Promise.all([
-		dbx.query.users.findFirst({ where: eq(users.id, actorId), columns: { partnerId: true } }),
-		dbx.query.users.findFirst({ where: eq(users.id, primaryId), columns: { partnerId: true } }),
-	])
-	return actor?.partnerId === primaryId || primary?.partnerId === actorId
-}
-
 export async function updateItemGiftImpl(args: {
 	gifterId: string
 	input: z.infer<typeof UpdateGiftInputSchema>
@@ -349,8 +338,8 @@ export async function updateItemGiftImpl(args: {
 		})
 		if (!gift) return { kind: 'error', reason: 'not-found' }
 		// The primary gifter OR their partner may edit the claim's metadata (they
-		// share a gifter unit). Unclaim stays primary-only.
-		if (!(await isPrimaryOrPartner(gifterId, gift.gifterId, tx))) return { kind: 'error', reason: 'not-yours' }
+		// share a gifter unit), never the recipient. Unclaim stays primary-only.
+		if ((await claimEditAccess(gifterId, gift.id, tx)) !== 'ok') return { kind: 'error', reason: 'not-yours' }
 
 		const lockedRows = (await tx.execute(sql`SELECT id, list_id, quantity FROM items WHERE id = ${gift.itemId} FOR UPDATE`)) as {
 			rows: Array<unknown>
@@ -584,7 +573,7 @@ export async function setContributionSplitImpl(args: {
 			columns: { id: true, gifterId: true, totalCost: true, additionalGifterIds: true },
 		})
 		if (!gift) return { kind: 'error', reason: 'not-found' }
-		if (!(await isPrimaryOrPartner(actorId, gift.gifterId, tx))) return { kind: 'error', reason: 'not-yours' }
+		if ((await claimEditAccess(actorId, gift.id, tx)) !== 'ok') return { kind: 'error', reason: 'not-yours' }
 
 		const total = parseTotalCost(gift.totalCost)
 		if (total === null) return { kind: 'error', reason: 'no-cost' }
@@ -629,7 +618,7 @@ export async function getContributionSplitImpl(args: {
 		columns: { id: true, gifterId: true, totalCost: true, additionalGifterIds: true },
 	})
 	if (!gift) return null
-	if (!(await isPrimaryOrPartner(callerId, gift.gifterId, dbx))) return null
+	if ((await claimEditAccess(callerId, gift.id, dbx)) !== 'ok') return null
 
 	const coGifterIds = gift.additionalGifterIds ?? []
 	if (coGifterIds.length === 0) return { totalCost: gift.totalCost, coGifters: [] }

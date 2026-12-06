@@ -11,6 +11,7 @@ import type { ListAddon } from '@/db/schema/lists'
 import { httpsUpgradeOrNull } from '@/lib/image-url'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { canViewList } from '@/lib/permissions'
+import { addonEditAccess } from '@/lib/purchase-access'
 import { getAppSettings } from '@/lib/settings-loader'
 import { cleanupImageUrls } from '@/lib/storage/cleanup'
 import { mirrorRemoteImageForAddon } from '@/lib/storage/mirror'
@@ -145,7 +146,9 @@ export async function updateListAddonImpl(args: {
 		columns: { id: true, userId: true, listId: true, imageUrl: true },
 	})
 	if (!existing) return { kind: 'error', reason: 'not-found' }
-	if (existing.userId !== userId) return { kind: 'error', reason: 'not-yours' }
+	// The gifter who added it or their partner, never the recipient. Archive and
+	// delete below stay with the gifter who added it.
+	if ((await addonEditAccess(userId, existing.id, dbx)) !== 'ok') return { kind: 'error', reason: 'not-yours' }
 
 	let nextImageUrl = data.imageUrl
 	if (nextImageUrl !== undefined) {

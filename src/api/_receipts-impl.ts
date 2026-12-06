@@ -10,10 +10,23 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import { db, type SchemaDatabase } from '@/db'
 import { giftedItems, items, listAddons, lists, purchaseAttachments, users } from '@/db/schema'
+import { addonEditAccess, claimEditAccess, type PurchaseEditAccess } from '@/lib/purchase-access'
 import { newReceiptId, receiptUrl } from '@/lib/receipts'
 import type { PurchaseAttachmentExt, PurchaseAttachmentKind } from '@/lib/storage/keys'
 import { isUserBanned } from '@/lib/user-ban'
 import { LIMITS } from '@/lib/validation/limits'
+
+// Who may add or remove a receipt on a purchase: whoever may edit its details
+// (src/lib/purchase-access.ts). The gifter or their partner, never the
+// recipient.
+export function canManageReceiptsImpl(
+	userId: string,
+	purchaseKind: PurchaseAttachmentKind,
+	purchaseId: number,
+	dbx: SchemaDatabase = db
+): Promise<PurchaseEditAccess> {
+	return purchaseKind === 'claim' ? claimEditAccess(userId, purchaseId, dbx) : addonEditAccess(userId, purchaseId, dbx)
+}
 
 export type AttachReceiptResult = { kind: 'ok'; url: string } | { kind: 'gone' } | { kind: 'over' }
 
@@ -38,11 +51,12 @@ export async function attachReceiptImpl(args: {
 	return dbx.transaction(async tx => {
 		const locked = (
 			purchaseKind === 'claim'
-				? await tx.execute(sql`SELECT attachment_urls FROM gifted_items WHERE id = ${purchaseId} AND gifter_id = ${userId} FOR UPDATE`)
-				: await tx.execute(sql`SELECT attachment_urls FROM list_addons WHERE id = ${purchaseId} AND user_id = ${userId} FOR UPDATE`)
+				? await tx.execute(sql`SELECT attachment_urls FROM gifted_items WHERE id = ${purchaseId} FOR UPDATE`)
+				: await tx.execute(sql`SELECT attachment_urls FROM list_addons WHERE id = ${purchaseId} FOR UPDATE`)
 		) as { rows: Array<{ attachment_urls: Array<string> | null }> }
 		const row = locked.rows.at(0)
 		if (!row) return { kind: 'gone' as const }
+		if ((await canManageReceiptsImpl(userId, purchaseKind, purchaseId, tx)) !== 'ok') return { kind: 'gone' as const }
 		const current = row.attachment_urls ?? []
 		if (current.length >= LIMITS.PURCHASE_ATTACHMENTS_MAX) return { kind: 'over' as const }
 

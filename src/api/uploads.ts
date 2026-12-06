@@ -20,7 +20,7 @@ import { adminAuthMiddleware, authMiddleware } from '@/middleware/auth'
 
 import { uploadListAddonImageImpl } from './_addon-image-impl'
 import { uploadItemImageImpl } from './_item-image-impl'
-import { attachReceiptImpl, detachReceiptImpl } from './_receipts-impl'
+import { attachReceiptImpl, canManageReceiptsImpl, detachReceiptImpl } from './_receipts-impl'
 
 const log = createLogger('api:uploads')
 
@@ -342,14 +342,13 @@ export const uploadListAddonImage = createServerFn({ method: 'POST' })
 // Purchase attachment upload / remove
 // ===============================
 // Receipt images and PDF gift receipts attached to a purchase (claim or
-// addon). Gifter-private: the row is loaded inline and the caller must own
-// it. The attachmentUrls array is the source of truth; the dedicated
+// addon). Gifter-private: `canManageReceiptsImpl` decides who may write (a
+// claim's gifter or their partner; an addon's gifter). The attachmentUrls array is the source of truth; the dedicated
 // upload/remove server fns are the ONLY writers (the edit dialog's save
 // path never touches this column).
 
 type PurchaseRow = {
 	id: number
-	ownerId: string
 	attachmentUrls: Array<string> | null
 }
 
@@ -357,17 +356,17 @@ async function loadPurchaseForOwner(purchaseKind: 'claim' | 'addon', purchaseId:
 	if (purchaseKind === 'claim') {
 		const row = await db.query.giftedItems.findFirst({
 			where: eq(giftedItems.id, purchaseId),
-			columns: { id: true, gifterId: true, attachmentUrls: true },
+			columns: { id: true, attachmentUrls: true },
 		})
 		if (!row) return null
-		return { id: row.id, ownerId: row.gifterId, attachmentUrls: row.attachmentUrls }
+		return { id: row.id, attachmentUrls: row.attachmentUrls }
 	}
 	const row = await db.query.listAddons.findFirst({
 		where: eq(listAddons.id, purchaseId),
-		columns: { id: true, userId: true, attachmentUrls: true },
+		columns: { id: true, attachmentUrls: true },
 	})
 	if (!row) return null
-	return { id: row.id, ownerId: row.userId, attachmentUrls: row.attachmentUrls }
+	return { id: row.id, attachmentUrls: row.attachmentUrls }
 }
 
 export const uploadPurchaseAttachment = createServerFn({ method: 'POST' })
@@ -395,7 +394,7 @@ export const uploadPurchaseAttachment = createServerFn({ method: 'POST' })
 
 		const purchase = await loadPurchaseForOwner(purchaseKind, purchaseId)
 		if (!purchase) return err('not-found', 'purchase not found')
-		if (purchase.ownerId !== userId) return err('not-authorized', 'cannot edit this purchase')
+		if ((await canManageReceiptsImpl(userId, purchaseKind, purchase.id)) !== 'ok') return err('not-authorized', 'cannot edit this purchase')
 
 		const existingCount = (purchase.attachmentUrls ?? []).length
 		if (existingCount >= LIMITS.PURCHASE_ATTACHMENTS_MAX) {
@@ -457,7 +456,9 @@ export const removePurchaseAttachment = createServerFn({ method: 'POST' })
 
 		const purchase = await loadPurchaseForOwner(data.purchaseKind, data.purchaseId)
 		if (!purchase) return err('not-found', 'purchase not found')
-		if (purchase.ownerId !== userId) return err('not-authorized', 'cannot edit this purchase')
+		if ((await canManageReceiptsImpl(userId, data.purchaseKind, purchase.id)) !== 'ok') {
+			return err('not-authorized', 'cannot edit this purchase')
+		}
 
 		const current = purchase.attachmentUrls ?? []
 		const next = current.filter(u => u !== data.attachmentUrl)

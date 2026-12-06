@@ -338,7 +338,7 @@
 	{
 		"name": "update_off_list_gift",
 		"title": "Update an Off-List Gift",
-		"description": "Edit the description, cost, notes, tracking number, or URL of one of the user’s off-list gifts.",
+		"description": "Edit the description, cost, notes, tracking number, or URL of one of the user’s off-list gifts (their partner’s too).",
 		"access": "write",
 		"destructive": false,
 		"readsTheWeb": false

@@ -11,7 +11,7 @@ import { withRollback } from '@test/integration/setup'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { attachReceiptImpl, detachReceiptImpl, loadReceiptForViewerImpl } from '@/api/_receipts-impl'
+import { attachReceiptImpl, canManageReceiptsImpl, detachReceiptImpl, loadReceiptForViewerImpl } from '@/api/_receipts-impl'
 import type { SchemaDatabase } from '@/db'
 import { giftedItems, listAddons, purchaseAttachments, users } from '@/db/schema'
 import { parseReceiptUrl } from '@/lib/receipts'
@@ -71,6 +71,55 @@ describe('attachReceiptImpl', () => {
 				dbx: tx,
 			})
 			expect(result.kind).toBe('gone')
+		})
+	})
+
+	it("lets the gifter's partner attach, whichever side holds the partner link", async () => {
+		await withRollback(async tx => {
+			const { gifter, gift } = await claimFixture(tx)
+			const partner = await makeUser(tx, { partnerId: gifter.id })
+			await attachClaimReceipt(tx, partner.id, gift.id)
+			expect(await canManageReceiptsImpl(partner.id, 'claim', gift.id, tx)).toBe('ok')
+
+			const other = await claimFixture(tx)
+			const linkedFromGifter = await makeUser(tx)
+			await tx.update(users).set({ partnerId: linkedFromGifter.id }).where(eq(users.id, other.gifter.id))
+			await attachClaimReceipt(tx, linkedFromGifter.id, other.gift.id)
+		})
+	})
+
+	it('refuses the recipient even when their partner bought the gift', async () => {
+		await withRollback(async tx => {
+			const { owner, gifter, gift } = await claimFixture(tx)
+			await tx.update(users).set({ partnerId: gifter.id }).where(eq(users.id, owner.id))
+			await tx.update(users).set({ partnerId: owner.id }).where(eq(users.id, gifter.id))
+			expect(await canManageReceiptsImpl(owner.id, 'claim', gift.id, tx)).toBe('not-yours')
+			const result = await attachReceiptImpl({
+				userId: owner.id,
+				purchaseKind: 'claim',
+				purchaseId: gift.id,
+				storageKey: 'purchases/receipts/claim/x/recipientxxxx.pdf',
+				contentType: 'application/pdf',
+				ext: 'pdf',
+				dbx: tx,
+			})
+			expect(result.kind).toBe('gone')
+		})
+	})
+
+	it("lets the gifter or their partner manage an addon's receipts, and nobody else", async () => {
+		await withRollback(async tx => {
+			const owner = await makeUser(tx)
+			const gifter = await makeUser(tx)
+			const partner = await makeUser(tx, { partnerId: gifter.id })
+			const stranger = await makeUser(tx)
+			const list = await makeList(tx, { ownerId: owner.id })
+			const addon = await makeListAddon(tx, { listId: list.id, userId: gifter.id })
+			expect(await canManageReceiptsImpl(gifter.id, 'addon', addon.id, tx)).toBe('ok')
+			expect(await canManageReceiptsImpl(partner.id, 'addon', addon.id, tx)).toBe('ok')
+			expect(await canManageReceiptsImpl(stranger.id, 'addon', addon.id, tx)).toBe('not-yours')
+			expect(await canManageReceiptsImpl(owner.id, 'addon', addon.id, tx)).toBe('not-yours')
+			expect(await canManageReceiptsImpl(gifter.id, 'addon', addon.id + 999, tx)).toBe('not-found')
 		})
 	})
 

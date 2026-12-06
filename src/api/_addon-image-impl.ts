@@ -16,6 +16,7 @@ import { listAddons } from '@/db/schema'
 import { env } from '@/env'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { createLogger } from '@/lib/logger'
+import { addonEditAccess } from '@/lib/purchase-access'
 import { getStorage } from '@/lib/storage/adapter'
 import { cleanupImageUrls } from '@/lib/storage/cleanup'
 import { err, ok, UploadError, type UploadResult } from '@/lib/storage/errors'
@@ -48,8 +49,8 @@ export async function uploadListAddonImageImpl(args: {
 	})
 	if (!addon) return err('not-found', 'off-list gift not found')
 
-	// Same gate as updateListAddonImpl: only the gifter who added it.
-	if (addon.userId !== userId) return err('not-authorized', 'cannot edit this off-list gift')
+	// Same gate as updateListAddonImpl: the gifter who added it or their partner.
+	if ((await addonEditAccess(userId, addon.id, dbx)) !== 'ok') return err('not-authorized', 'cannot edit this off-list gift')
 
 	let buffer: Buffer
 	try {

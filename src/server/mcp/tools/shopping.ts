@@ -667,7 +667,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolContext): void
 	defineTool(server, ctx, {
 		name: 'update_off_list_gift',
 		title: 'Update an Off-List Gift',
-		description: 'Edit the description, cost, notes, tracking number, or URL of one of the user’s off-list gifts.',
+		description: 'Edit the description, cost, notes, tracking number, or URL of one of the user’s off-list gifts (their partner’s too).',
 		inputSchema: {
 			addon_id: z.number().int().positive(),
 			description: z.string().min(1).max(500).optional(),

@@ -101,7 +101,22 @@ describe('uploadListAddonImageImpl', () => {
 		})
 	})
 
-	it('refuses anyone but the gifter who added it, the list owner included', async () => {
+	it("lets the gifter's partner upload a photo", async () => {
+		const storage = makeFakeStorage()
+		_setStorageForTesting(storage)
+		await withRollback(async tx => {
+			const owner = await makeUser(tx)
+			const gifter = await makeUser(tx)
+			const partner = await makeUser(tx, { partnerId: gifter.id })
+			const list = await makeList(tx, { ownerId: owner.id })
+			const addon = await makeListAddon(tx, { listId: list.id, userId: gifter.id })
+
+			const result = await uploadListAddonImageImpl({ db: tx, userId: partner.id, addonId: addon.id, bytes: await makeTinyJpeg() })
+			expect(result.kind).toBe('ok')
+		})
+	})
+
+	it('refuses the list owner and an unrelated gifter', async () => {
 		const storage = makeFakeStorage()
 		_setStorageForTesting(storage)
 		await withRollback(async tx => {
