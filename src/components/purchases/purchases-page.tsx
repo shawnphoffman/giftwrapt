@@ -47,6 +47,7 @@ const ChartCardFallback = () => (
 	</CardContent>
 )
 import { useMoney } from '@/hooks/use-money'
+import { useStoredTimeframe } from '@/hooks/use-stored-timeframe'
 import { formatDate, formatNumber } from '@/lib/i18n/format'
 import { groupByPerson, type PersonGroup } from '@/lib/purchases-grouping'
 import { matchesTimeframe, type TimeframeValue } from '@/lib/timeframe'
@@ -125,9 +126,11 @@ function buildMonthlyBuckets(items: Array<SummaryItem>): Array<MonthBucket> {
 	return result
 }
 
+const DEFAULT_TIMEFRAME: TimeframeValue = { kind: 'preset', preset: '6m' }
+
 export function PurchasesPageContent({ items, partner }: Props) {
 	const money = useMoney()
-	const [timeframe, setTimeframe] = useState<TimeframeValue>({ kind: 'preset', preset: '6m' })
+	const [timeframe, setTimeframe] = useStoredTimeframe('purchases', DEFAULT_TIMEFRAME)
 	const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
 	const [editing, setEditing] = useState<EditablePurchase | null>(null)
 	const [dialogOpen, setDialogOpen] = useState(false)

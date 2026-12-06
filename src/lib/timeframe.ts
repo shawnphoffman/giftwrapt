@@ -96,3 +96,36 @@ export function serializeTimeframe(value: TimeframeValue): string {
 	if (value.kind === 'preset') return value.preset
 	return `custom:${startOfDay(value.from).toISOString()}:${endOfDay(value.to).toISOString()}`
 }
+
+// The form a remembered choice takes in localStorage (see
+// `useStoredTimeframe`). A custom range keeps its exact instants so it
+// reads back as the same local days it was picked as.
+export function encodeTimeframe(value: TimeframeValue): string {
+	if (value.kind === 'preset') return JSON.stringify({ kind: 'preset', preset: value.preset })
+	return JSON.stringify({ kind: 'custom', from: value.from.toISOString(), to: value.to.toISOString() })
+}
+
+// Null for anything that is not a value `encodeTimeframe` wrote: storage
+// is user-editable and outlives the code that wrote it.
+export function decodeTimeframe(raw: string | null): TimeframeValue | null {
+	if (!raw) return null
+	let parsed: unknown
+	try {
+		parsed = JSON.parse(raw)
+	} catch {
+		return null
+	}
+	if (typeof parsed !== 'object' || parsed === null) return null
+	const v = parsed as { kind?: unknown; preset?: unknown; from?: unknown; to?: unknown }
+	if (v.kind === 'preset') {
+		const preset = TIMEFRAME_PRESETS.find(p => p === v.preset)
+		return preset ? { kind: 'preset', preset } : null
+	}
+	if (v.kind === 'custom' && typeof v.from === 'string' && typeof v.to === 'string') {
+		const from = new Date(v.from)
+		const to = new Date(v.to)
+		if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return null
+		return { kind: 'custom', from, to }
+	}
+	return null
+}

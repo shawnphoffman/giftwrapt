@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useStoredTimeframe } from '@/hooks/use-stored-timeframe'
 import { formatDate } from '@/lib/i18n/format'
 import { type GifterUnitGroup, groupByGifterUnit, type ReceivedRow } from '@/lib/received-grouping'
 import { matchesTimeframe, type TimeframeValue } from '@/lib/timeframe'
@@ -27,6 +28,8 @@ type Props = {
 }
 
 const SELF_RECIPIENT_KEY = '__self__'
+
+const DEFAULT_TIMEFRAME: TimeframeValue = { kind: 'preset', preset: '12m' }
 
 export function ReceivedPageContent({ data, onDraftThankYou }: Props) {
 	// Flatten everything into one stream the client filters by recipient.
@@ -48,7 +51,7 @@ export function ReceivedPageContent({ data, onDraftThankYou }: Props) {
 		if (hasDependents) return dependentTabs[0].id
 		return SELF_RECIPIENT_KEY
 	})
-	const [timeframe, setTimeframe] = useState<TimeframeValue>({ kind: 'preset', preset: '12m' })
+	const [timeframe, setTimeframe] = useStoredTimeframe('received', DEFAULT_TIMEFRAME)
 	const [openKeys, setOpenKeys] = useState<Set<string>>(new Set())
 
 	const activeRows: Array<ReceivedRow> = useMemo(() => {

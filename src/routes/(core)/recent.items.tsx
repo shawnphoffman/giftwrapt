@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
 
 import { getRecentItems } from '@/api/recent'
 import { RecentItemsPageContent } from '@/components/recent/recent-items-page'
+import { useStoredTimeframe } from '@/hooks/use-stored-timeframe'
 import { serializeTimeframe, type TimeframeValue } from '@/lib/timeframe'
 import { useRecentItemsSSE } from '@/lib/use-recent-items-sse'
 import { m } from '@/paraglide/messages.js'
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/(core)/recent/items')({
 
 function RecentItemsPage() {
 	useRecentItemsSSE()
-	const [timeframe, setTimeframe] = useState<TimeframeValue>(DEFAULT_TIMEFRAME)
+	const [timeframe, setTimeframe] = useStoredTimeframe('recent-items', DEFAULT_TIMEFRAME)
 	const { data: items = [] } = useQuery({
 		...recentItemsQueryOptions(timeframe),
 		placeholderData: keepPreviousData,

@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
 
 import { getRecentConversations } from '@/api/recent'
 import { RecentCommentsPageContent } from '@/components/recent/recent-comments-page'
+import { useStoredTimeframe } from '@/hooks/use-stored-timeframe'
 import { serializeTimeframe, type TimeframeValue } from '@/lib/timeframe'
 import { useRecentCommentsSSE } from '@/lib/use-recent-comments-sse'
 import { m } from '@/paraglide/messages.js'
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/(core)/recent/comments')({
 
 function RecentCommentsPage() {
 	useRecentCommentsSSE()
-	const [timeframe, setTimeframe] = useState<TimeframeValue>(DEFAULT_TIMEFRAME)
+	const [timeframe, setTimeframe] = useStoredTimeframe('recent-comments', DEFAULT_TIMEFRAME)
 	const { data: rows = [] } = useQuery({
 		...recentConversationsQueryOptions(timeframe),
 		placeholderData: keepPreviousData,
