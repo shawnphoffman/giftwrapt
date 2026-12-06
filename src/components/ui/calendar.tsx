@@ -28,8 +28,11 @@ function Calendar({ className, classNames, showOutsideDays = true, captionLayout
 				// Dropdown mode hides the absolute prev/next chevrons because
 				// the dropdowns themselves are the navigation, and the chevrons
 				// would overlap the wider dropdown buttons in a narrow popover.
+				// z-10: month_caption is `relative` and comes later in the DOM, so
+				// without it the caption row paints over the buttons and takes
+				// most of their clicks.
 				nav: cn(
-					'flex items-center gap-1 absolute inset-x-0 top-1 justify-between px-1 pointer-events-none [&>button]:pointer-events-auto',
+					'flex items-center gap-1 absolute inset-x-0 top-1 z-10 justify-between px-1 pointer-events-none [&>button]:pointer-events-auto',
 					isDropdown && 'hidden'
 				),
 				button_previous: cn(buttonVariants({ variant: 'outline', size: 'icon-sm' }), 'opacity-70 hover:opacity-100'),
