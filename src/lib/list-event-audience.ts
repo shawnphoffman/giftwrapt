@@ -8,6 +8,8 @@
  *
  *   - The subscriber must pass the same predicate as the list's read paths:
  *     the gifter view (`canViewListAsAnyone`) or the edit view (`canEditList`).
+ *   - A viewer the owner has restricted never receives `comment` events:
+ *     they can't read comments on that list (`canUseListComments`).
  *   - The list's recipient never receives `claim` or `addon` events. Claims
  *     and off-list gifts are spoiler content until reveal, and the owner-side
  *     surfaces must not even refetch on them (that is a timing side channel).
@@ -23,7 +25,7 @@ import { eq } from 'drizzle-orm'
 import type { SchemaDatabase } from '@/db'
 import { db as defaultDb } from '@/db'
 import { lists } from '@/db/schema'
-import { canEditList, canViewListAsAnyone } from '@/lib/permissions'
+import { canEditList, canUseListComments, canViewListAsAnyone } from '@/lib/permissions'
 
 // Typed event taxonomy. Clients switch on `kind` and invalidate only the
 // affected query. Payload carries no row data, only ids; restricted-viewer
@@ -48,6 +50,8 @@ export type ListAudienceDecision = {
 	canSubscribe: boolean
 	/** Is the person the list's gifts are for. */
 	isRecipient: boolean
+	/** Restricted by the list's owner, so comments are not theirs to read. */
+	commentsHidden?: boolean
 }
 
 const RECIPIENT_HIDDEN_KINDS: ReadonlySet<ListEvent['kind']> = new Set(['claim', 'addon'])
@@ -62,6 +66,7 @@ export function isListRecipient(viewerId: string, list: Pick<ListForAudience, 'o
 export function shouldDeliverListEvent(event: ListEvent, decision: ListAudienceDecision): boolean {
 	if (!decision.canSubscribe) return false
 	if (decision.isRecipient && RECIPIENT_HIDDEN_KINDS.has(event.kind)) return false
+	if (decision.commentsHidden && event.kind === 'comment') return false
 	return true
 }
 
@@ -71,7 +76,10 @@ export async function resolveListAudience(
 	dbx: SchemaDatabase = defaultDb
 ): Promise<ListAudienceDecision> {
 	const isRecipient = isListRecipient(viewerId, list)
-	if ((await canViewListAsAnyone(viewerId, list, dbx)).ok) return { canSubscribe: true, isRecipient }
+	if ((await canViewListAsAnyone(viewerId, list, dbx)).ok) {
+		const commentsHidden = !(await canUseListComments(viewerId, list, dbx))
+		return { canSubscribe: true, isRecipient, ...(commentsHidden ? { commentsHidden } : {}) }
+	}
 	const edit = await canEditList(viewerId, list, dbx)
 	return { canSubscribe: edit.ok, isRecipient }
 }

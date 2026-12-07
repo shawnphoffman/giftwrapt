@@ -1,8 +1,8 @@
 // Item comment permissions matrix.
 //
 // Surfaces covered:
-//   - getCommentsForItemImpl   (canViewListAsAnyone-gated; returns [] on deny)
-//   - createItemCommentImpl    (canViewListAsAnyone-gated; comments feature toggle is enabled by default)
+//   - getCommentsForItemImpl   (canUseListComments-gated; returns [] on deny)
+//   - createItemCommentImpl    (canUseListComments-gated; comments feature toggle is enabled by default)
 //   - updateItemCommentImpl    (author-only; row-ownership gate)
 //   - deleteItemCommentImpl    (author OR list owner; the "owner can delete any" path is load-bearing)
 

@@ -24,7 +24,7 @@ import { getGuardianRecipients } from '@/lib/guardian-emails'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { createLogger } from '@/lib/logger'
-import { canViewListAsAnyone } from '@/lib/permissions'
+import { canUseListComments } from '@/lib/permissions'
 import { sendNewCommentEmail } from '@/lib/resend'
 import { getAppSettings } from '@/lib/settings-loader'
 
@@ -66,8 +66,7 @@ export async function getCommentsForItemImpl(args: {
 	})
 	if (!list) return []
 
-	const view = await canViewListAsAnyone(userId, list, dbx)
-	if (!view.ok) return []
+	if (!(await canUseListComments(userId, list, dbx))) return []
 
 	const rows = await dbx.query.itemComments.findMany({
 		where: eq(itemComments.itemId, itemId),
@@ -115,8 +114,9 @@ async function loadCommentTarget(
 	})
 	if (!list) return { kind: 'error', reason: 'item-not-found' }
 
-	const view = await canViewListAsAnyone(userId, list, dbx)
-	if (!view.ok) return { kind: 'error', reason: 'not-visible' }
+	// A viewer the owner has restricted gets the same answer as one who
+	// can't open the list.
+	if (!(await canUseListComments(userId, list, dbx))) return { kind: 'error', reason: 'not-visible' }
 	return { kind: 'ok', item, list }
 }
 
@@ -196,8 +196,7 @@ async function sendCommentEmails(args: {
 		add({ userId: m.id, email: m.email, username, mentioned: true })
 		const guardians = await getGuardianRecipients(dbx, m.id)
 		for (const g of guardians) {
-			const view = await canViewListAsAnyone(g.id, list, dbx)
-			if (view.ok) add({ userId: g.id, email: g.email, username, mentioned: true })
+			if (await canUseListComments(g.id, list, dbx)) add({ userId: g.id, email: g.email, username, mentioned: true })
 		}
 	}
 

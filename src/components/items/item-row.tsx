@@ -258,8 +258,8 @@ function ItemRowImpl({ item, lockReason, grouped = false, giftIdea }: Props) {
 				</div>
 			)}
 
-			{/* COMMENTS (gift ideas show only the badges) */}
-			{giftIdea ? (
+			{/* COMMENTS (gift ideas, and lists whose owner restricted the viewer, show only the badges) */}
+			{giftIdea || item.commentsHidden ? (
 				<div className="flex justify-end">{trailing}</div>
 			) : (
 				<ItemComments itemId={item.id} commentCount={item.commentCount} trailing={trailing} />

@@ -104,6 +104,21 @@ export async function canViewListAsAnyone(
 	return canViewList(viewerId, list, dbx)
 }
 
+// Who may read, count, or write comments on a list's items: anyone who can
+// open the list, except a viewer the owner has restricted. Other gifters
+// coordinate in comments ("I already bought this"), so a restricted viewer
+// gets none of it on that owner's lists. Every comment surface goes through
+// this, never `canViewListAsAnyone` alone.
+export async function canUseListComments(
+	viewerId: string,
+	list: ListForVisibilityCheck,
+	dbx: SchemaDatabase = defaultDb
+): Promise<boolean> {
+	const view = await canViewListAsAnyone(viewerId, list, dbx)
+	if (!view.ok) return false
+	return (await getViewerAccessLevelForList(viewerId, list, dbx)) !== 'restricted'
+}
+
 // True when the viewer is a guardian of the list's subject dependent.
 // Pulled out so callers (e.g. canEditList, the "self-claim" gate) can
 // share the same predicate.

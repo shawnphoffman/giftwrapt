@@ -3,13 +3,14 @@ import { endOfDay, startOfDay } from 'date-fns'
 import { and, type AnyColumn, count, desc, eq, gte, inArray, lte, max, notInArray, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
-import { db } from '@/db'
+import { db, type SchemaDatabase } from '@/db'
 import { giftedItems, itemComments, itemGroups, items, lists, userRelationships, users } from '@/db/schema'
 import type { ListType, Priority } from '@/db/schema/enums'
 import { refreshMentionNames } from '@/lib/comment-mentions-server'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { loggingMiddleware } from '@/lib/logger'
 import { notBanned } from '@/lib/people'
+import { getViewerAccessLevelForList } from '@/lib/permissions'
 import { filterItemsForRestricted } from '@/lib/restricted-filter'
 import { presetCutoff, type TimeframeValue } from '@/lib/timeframe'
 import { authMiddleware } from '@/middleware/auth'
@@ -104,6 +105,33 @@ async function dropItemsHiddenFromRestricted<T extends { id: number; listOwnerId
 // READ - recent items (across visible lists)
 // ===============================
 
+// Which of these rows sit on lists where the viewer gets no comments (the
+// owner restricted them; see `canUseListComments`). A list for a dependent
+// resolves through the dependent's guardians, not the list's owner, so
+// those go through the list-aware resolver, once per dependent.
+export async function commentHiddenItemIds<T extends { id: number; listOwnerId: string; subjectDependentId: string | null }>(
+	rows: ReadonlyArray<T>,
+	viewerId: string,
+	restrictedOwnerIds: ReadonlySet<string>,
+	dbx: SchemaDatabase = db
+): Promise<Set<number>> {
+	const levelByDependent = new Map<string, ReturnType<typeof getViewerAccessLevelForList>>()
+	const hidden = new Set<number>()
+	for (const r of rows) {
+		if (!r.subjectDependentId) {
+			if (restrictedOwnerIds.has(r.listOwnerId)) hidden.add(r.id)
+			continue
+		}
+		let level = levelByDependent.get(r.subjectDependentId)
+		if (!level) {
+			level = getViewerAccessLevelForList(viewerId, { ownerId: r.listOwnerId, subjectDependentId: r.subjectDependentId }, dbx)
+			levelByDependent.set(r.subjectDependentId, level)
+		}
+		if ((await level) === 'restricted') hidden.add(r.id)
+	}
+	return hidden
+}
+
 export type RecentItemRow = {
 	id: number
 	title: string
@@ -177,9 +205,12 @@ export const getRecentItems = createServerFn({ method: 'GET' })
 			.orderBy(desc(items.createdAt))
 			.limit(50)
 
-		const rows = await dropItemsHiddenFromRestricted(rawRows, viewerId, await restrictedCtxPromise)
+		const restrictedCtx = await restrictedCtxPromise
+		const rows = await dropItemsHiddenFromRestricted(rawRows, viewerId, restrictedCtx)
 
-		const itemIds = rows.map(r => r.id)
+		// No comment counts from lists whose owner restricted the viewer.
+		const commentHidden = await commentHiddenItemIds(rows, viewerId, restrictedCtx.restrictedOwnerIds)
+		const itemIds = rows.filter(r => !commentHidden.has(r.id)).map(r => r.id)
 		const counts =
 			itemIds.length > 0
 				? await db
@@ -303,7 +334,12 @@ export const getRecentConversations = createServerFn({ method: 'GET' })
 			.leftJoin(sql`dependents as subject_dep`, sql`subject_dep.id = ${lists.subjectDependentId}`)
 			.where(and(inArray(items.id, itemIds), notBanned()))
 
-		const itemRows = await dropItemsHiddenFromRestricted(itemRowsRaw, viewerId, await restrictedCtxPromise)
+		const restrictedCtx = await restrictedCtxPromise
+		const visibleRows = await dropItemsHiddenFromRestricted(itemRowsRaw, viewerId, restrictedCtx)
+		// A conversation on a list whose owner restricted the viewer is not
+		// theirs to read, even when they can see the item.
+		const commentHidden = await commentHiddenItemIds(visibleRows, viewerId, restrictedCtx.restrictedOwnerIds)
+		const itemRows = visibleRows.filter(r => !commentHidden.has(r.id))
 
 		const itemMap = new Map(itemRows.map(r => [r.id, r]))
 

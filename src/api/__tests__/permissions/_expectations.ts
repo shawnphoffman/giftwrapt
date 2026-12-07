@@ -182,10 +182,13 @@ type ViewGatedOptions = {
 	// (logic.md "archived-list orphan-resolution exception"). Other view-
 	// gated surfaces keep the strict deny.
 	inactiveAllowsAsEmpty?: boolean
+	// Comments add one rule on top of the view gate: a viewer the owner has
+	// restricted is denied (`canUseListComments`).
+	restrictedDenied?: boolean
 }
 
 function viewGatedExpectations(opts: ViewGatedOptions): ReadonlyArray<Expectation> {
-	const { action, ownerExpected, ownerDenyReason, viewDeniedReason, inactiveAllowsAsEmpty = false } = opts
+	const { action, ownerExpected, ownerDenyReason, viewDeniedReason, inactiveAllowsAsEmpty = false, restrictedDenied = false } = opts
 	return ALL_ROLES.flatMap(role =>
 		ALL_LIST_STATES.map<Expectation>(listState => {
 			if (role === 'owner') {
@@ -202,7 +205,7 @@ function viewGatedExpectations(opts: ViewGatedOptions): ReadonlyArray<Expectatio
 			// list-editor/user-edit/restricted don't override it (logic.md:
 			// canViewList is owner-blind and ignores guardianship and the
 			// edit-grant tables).
-			const denies = !listState.active || listState.privacy !== 'public' || role === 'denied'
+			const denies = !listState.active || listState.privacy !== 'public' || role === 'denied' || (restrictedDenied && role === 'restricted')
 			// The archived-list bypass: getItemsForListViewImpl checks the
 			// `inactive` reason before any other and returns an empty 'ok'
 			// so the orphan-aside renders. canViewList yields 'inactive'
@@ -306,9 +309,9 @@ assertNoDuplicateExpectations(claimExpectations)
 // ---------------------------------------------------------------------------
 // commentExpectations
 // ---------------------------------------------------------------------------
-// - view-comments and create-comment both gate through canViewListAsAnyone,
-//   which short-circuits to allow for the owner and otherwise mirrors
-//   canViewList. view-comments returns [] on deny (rather than an error
+// - view-comments and create-comment both gate through canUseListComments:
+//   canViewListAsAnyone (allow for the owner, otherwise canViewList), minus
+//   a viewer the owner has restricted. view-comments returns [] on deny (rather than an error
 //   object); the test file treats "empty array" as the deny signal.
 //
 // update-comment (author-only) and delete-comment (author OR list owner)
@@ -321,11 +324,13 @@ export const commentExpectations: ReadonlyArray<Expectation> = [
 		action: 'view-comments',
 		ownerExpected: 'allow',
 		viewDeniedReason: 'not-visible',
+		restrictedDenied: true,
 	}),
 	...viewGatedExpectations({
 		action: 'create-comment',
 		ownerExpected: 'allow',
 		viewDeniedReason: 'not-visible',
+		restrictedDenied: true,
 	}),
 ] as const
 

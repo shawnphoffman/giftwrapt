@@ -55,6 +55,9 @@ export type GiftOnItem = Pick<
 export type ItemWithGifts = Item & {
 	gifts: Array<GiftOnItem>
 	commentCount: number
+	// Set for a viewer the list's owner has restricted: they get no comments
+	// on this list, so the row shows no comment control.
+	commentsHidden?: true
 }
 
 export type ItemForEditing = Item & { commentCount: number }
@@ -885,14 +888,16 @@ export async function getItemsForListViewImpl(args: {
 			? filterItemsForRestricted(listItemsRaw, groupTypes, args.userId, viewerRow?.partnerId ?? null)
 			: listItemsRaw
 
-	const commentCountRows = listItems.length
+	// A restricted viewer gets no comments on this list, so no counts either.
+	const countedItems = accessLevel === 'restricted' ? [] : listItems
+	const commentCountRows = countedItems.length
 		? await dbx
 				.select({ itemId: itemComments.itemId, count: count(itemComments.id) })
 				.from(itemComments)
 				.where(
 					inArray(
 						itemComments.itemId,
-						listItems.map(i => i.id)
+						countedItems.map(i => i.id)
 					)
 				)
 				.groupBy(itemComments.itemId)
@@ -920,6 +925,7 @@ export async function getItemsForListViewImpl(args: {
 			...i,
 			gifts: i.gifts.map(g => ({ ...g, units: unitsByGiftId.get(g.id) ?? [] })),
 			commentCount: commentCountByItem.get(i.id) ?? 0,
+			...(accessLevel === 'restricted' ? { commentsHidden: true as const } : {}),
 		})),
 	}
 }

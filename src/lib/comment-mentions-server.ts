@@ -3,7 +3,7 @@
 // token grammar lives in `comment-mentions.ts`.
 //
 // "Mentionable" is exactly "can read this item's comments", i.e.
-// `canViewListAsAnyone`, minus banned users and anyone who has set the
+// `canUseListComments`, minus banned users and anyone who has set the
 // author to `none` (the author can't see them). The same predicate feeds the
 // typeahead and the write-time validation, so a mention can never email
 // comment content to someone who couldn't open the list.
@@ -14,7 +14,7 @@ import type { SchemaDatabase } from '@/db'
 import { users } from '@/db/schema'
 import { extractMentionUserIds, rewriteMentions } from '@/lib/comment-mentions'
 import { notBanned, ownersHidingFrom } from '@/lib/people'
-import { canViewListAsAnyone } from '@/lib/permissions'
+import { canUseListComments } from '@/lib/permissions'
 
 export type MentionableUser = {
 	id: string
@@ -23,11 +23,11 @@ export type MentionableUser = {
 	image: string | null
 }
 
-type ListForMentions = Parameters<typeof canViewListAsAnyone>[1]
+type ListForMentions = Parameters<typeof canUseListComments>[1]
 
 async function filterByListVisibility(dbx: SchemaDatabase, list: ListForMentions, candidates: Array<MentionableUser>) {
-	const checks = await Promise.all(candidates.map(u => canViewListAsAnyone(u.id, list, dbx)))
-	return candidates.filter((_, i) => checks[i].ok)
+	const checks = await Promise.all(candidates.map(u => canUseListComments(u.id, list, dbx)))
+	return candidates.filter((_, i) => checks[i])
 }
 
 export async function listMentionableUsers(dbx: SchemaDatabase, list: ListForMentions, authorId: string): Promise<Array<MentionableUser>> {
