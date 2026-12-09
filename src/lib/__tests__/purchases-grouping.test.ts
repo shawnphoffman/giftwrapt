@@ -91,6 +91,41 @@ describe('groupByPerson', () => {
 		})
 	})
 
+	it('gives a dependent their own row, apart from the guardian who owns the list', () => {
+		// A dependent's list is owned by the guardian's user row, so both carry
+		// the same ownerId. The recipient is still a different person.
+		const groups = groupByPerson([
+			item({ ownerId: 'alice', ownerName: 'Alice', ownerEmail: 'alice@x', cost: 40 }),
+			item({
+				ownerId: 'alice',
+				recipientKind: 'dependent',
+				subjectDependentId: 'dep-1',
+				ownerName: 'Mochi',
+				ownerEmail: '',
+				cost: 15,
+			}),
+			item({ ownerId: 'alice', ownerName: 'Alice', ownerEmail: 'alice@x', cost: 5 }),
+		])
+		expect(groups).toHaveLength(2)
+		expect(groups.map(g => ({ name: g.name, totalSpent: g.totalSpent, count: g.items.length }))).toEqual([
+			{ name: 'Alice', totalSpent: 45, count: 2 },
+			{ name: 'Mochi', totalSpent: 15, count: 1 },
+		])
+		expect(new Set(groups.map(g => g.key)).size).toBe(2)
+	})
+
+	it('keeps two dependents of the same guardian on separate rows', () => {
+		const groups = groupByPerson([
+			item({ ownerId: 'alice', recipientKind: 'dependent', subjectDependentId: 'dep-1', ownerName: 'Mochi', ownerEmail: '', cost: 15 }),
+			item({ ownerId: 'alice', recipientKind: 'dependent', subjectDependentId: 'dep-2', ownerName: 'Peanut', ownerEmail: '', cost: 20 }),
+			item({ ownerId: 'alice', recipientKind: 'dependent', subjectDependentId: 'dep-1', ownerName: 'Mochi', ownerEmail: '', cost: 10 }),
+		])
+		expect(groups.map(g => ({ name: g.name, totalSpent: g.totalSpent }))).toEqual([
+			{ name: 'Mochi', totalSpent: 25 },
+			{ name: 'Peanut', totalSpent: 20 },
+		])
+	})
+
 	it('uses email as display name when name is null', () => {
 		const groups = groupByPerson([item({ ownerId: 'alice', ownerName: null, ownerEmail: 'alice@example.com', cost: 10 })])
 		expect(groups[0].name).toBe('alice@example.com')

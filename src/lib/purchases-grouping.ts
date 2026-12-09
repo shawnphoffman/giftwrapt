@@ -25,10 +25,14 @@ export function groupByPerson(items: Array<SummaryItem>): Array<PersonGroup> {
 	const map = new Map<string, PersonGroup>()
 
 	for (const item of items) {
-		let group = map.get(item.ownerId)
+		// Key on the recipient, not the list owner. A dependent's list is owned
+		// by the guardian's user row, so `ownerId` alone would fold the
+		// dependent's gifts into the guardian's row.
+		const key = item.subjectDependentId ? `dependent:${item.subjectDependentId}` : item.ownerId
+		let group = map.get(key)
 		if (!group) {
 			group = {
-				key: item.ownerId,
+				key,
 				name: item.ownerName || item.ownerEmail,
 				email: item.ownerEmail,
 				image: item.ownerImage,
@@ -39,7 +43,7 @@ export function groupByPerson(items: Array<SummaryItem>): Array<PersonGroup> {
 				addonsTotal: 0,
 				totalSpent: 0,
 			}
-			map.set(item.ownerId, group)
+			map.set(key, group)
 		}
 		group.items.push(item)
 		const cost = item.cost ?? 0
