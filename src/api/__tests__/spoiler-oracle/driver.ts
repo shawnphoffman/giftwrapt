@@ -16,13 +16,13 @@ import { createListAddonImpl } from '@/api/_list-addons-impl'
 import { getListForEditingImpl, getMyListsImpl } from '@/api/_lists-impl'
 import { getReceivedGiftsImpl } from '@/api/received'
 import type { SchemaDatabase } from '@/db'
-import { giftedItems, items, users } from '@/db/schema'
+import { giftedItems, itemGroups, items, users } from '@/db/schema'
 
-import { makeList, makeUser } from '../../../../test/integration/factories'
+import { makeGiftedItem, makeItem, makeList, makeUser } from '../../../../test/integration/factories'
 import { ready, testDb } from '../../../../test/integration/pglite-db'
 import type { Plan, Step } from './history'
-import { GIFTER_NAMES } from './model'
-import type { ClaimFact, GroupView, ItemView, RecipientResult, RecipientView, StepObservation } from './observations'
+import { BYSTANDER_GROUP, BYSTANDER_SLOT, GIFTER_NAMES, LIST_NAME } from './model'
+import type { ClaimFact, CrashObservation, GroupView, ItemView, RecipientResult, RecipientView, StepObservation } from './observations'
 
 type Observe = (checkpoint: string, value: unknown) => void
 
@@ -33,6 +33,14 @@ const asData = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 const slotOfTitle = (title: string) => Number(title.slice(1))
 
+// The error's name and the start of its first line, with numbers blanked so
+// two runs of one history record the same text.
+function describeError(error: unknown): string {
+	const name = error instanceof Error ? error.name : 'thrown'
+	const message = (error instanceof Error ? error.message : String(error)).split('\n')[0].replace(/\d+/g, '#').slice(0, 120)
+	return `${name}: ${message}`
+}
+
 function toResult(result: { kind: string; reason?: string }): RecipientResult {
 	return result.kind === 'ok' ? { kind: 'ok' } : { kind: 'error', reason: result.reason ?? 'unknown' }
 }
@@ -41,11 +49,14 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 	await ready
 	const owner = await makeUser(db, { name: 'Owner' })
 	const gifters = [await makeUser(db, { name: GIFTER_NAMES[0] }), await makeUser(db, { name: GIFTER_NAMES[1] })]
-	const userIds = [owner.id, gifters[0].id, gifters[1].id]
+	// A second recipient with a list of their own. Nothing in a history
+	// touches it, so nothing they can read may change, and nothing of theirs
+	// may show up in what the first recipient reads.
+	const bystander = await makeUser(db, { name: 'Bystander' })
+	const userIds = [owner.id, gifters[0].id, gifters[1].id, bystander.id]
 
 	try {
-		const list = await makeList(db, { ownerId: owner.id, name: 'Wishlist', type: 'wishlist' })
-		const listId = String(list.id)
+		const list = await makeList(db, { ownerId: owner.id, name: LIST_NAME, type: 'wishlist' })
 
 		// The driver's own bookkeeping: which database id each slot and group
 		// index got. Nothing here is compared with the model.
@@ -70,12 +81,41 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 			}
 		}
 
-		const readView = async (): Promise<{ view: RecipientView; touched: Array<number> }> => {
-			const edit = await getItemsForListEditImpl({ userId: owner.id, listId, dbx: db })
-			const organize = await getItemsForListEditImpl({ userId: owner.id, listId, includeArchived: true, dbx: db })
-			const listRead = await getListForEditingImpl({ userId: owner.id, listId, dbx: db })
-			const myLists = await getMyListsImpl(owner.id, db)
-			const received = await getReceivedGiftsImpl({ userId: owner.id, dbx: db })
+		// The bystander's list, written straight to the tables: a pick-one
+		// group whose pick is revealed while its other member is still on the
+		// list (a state a correctly scoped cascade never touches again), an
+		// item with a hidden claim, and a deleted item with a live claim.
+		const otherList = await makeList(db, { ownerId: bystander.id, name: 'Another list', type: 'wishlist' })
+		const [otherGroup] = await db.insert(itemGroups).values({ listId: otherList.id, type: 'or' }).returning()
+		groupIdOfIndex.set(BYSTANDER_GROUP, otherGroup.id)
+		const otherItems = [
+			{ groupId: otherGroup.id, groupSortOrder: 0, isArchived: true, archivedAt: new Date('2026-01-01T00:00:00Z') },
+			{ groupId: otherGroup.id, groupSortOrder: 1 },
+			{},
+			{ pendingDeletionAt: new Date('2026-01-01T00:00:00Z') },
+		]
+		for (const [i, columns] of otherItems.entries()) {
+			const row = await makeItem(db, { listId: otherList.id, title: `S${BYSTANDER_SLOT + i}`, ...columns })
+			itemIdOfSlot.set(BYSTANDER_SLOT + i, row.id)
+		}
+		await makeGiftedItem(db, { itemId: itemIdOfSlot.get(BYSTANDER_SLOT)!, gifterId: gifters[0].id })
+		await makeGiftedItem(db, { itemId: itemIdOfSlot.get(BYSTANDER_SLOT + 2)!, gifterId: gifters[1].id })
+		await makeGiftedItem(db, { itemId: itemIdOfSlot.get(BYSTANDER_SLOT + 3)!, gifterId: gifters[1].id })
+
+		// `missing` marks a field production did not send at all.
+		const sent = <T>(value: T) => (value === undefined ? 'missing' : value)
+
+		const readView = async (
+			reader: { id: string } = owner,
+			readList: { id: number } = list
+		): Promise<{ view: RecipientView; touched: Array<number> }> => {
+			const readListId = String(readList.id)
+			const edit = await getItemsForListEditImpl({ userId: reader.id, listId: readListId, dbx: db })
+			const organize = await getItemsForListEditImpl({ userId: reader.id, listId: readListId, includeArchived: true, dbx: db })
+			const listRead = await getListForEditingImpl({ userId: reader.id, listId: readListId, dbx: db })
+			const myLists = await getMyListsImpl(reader.id, db)
+			const received = await getReceivedGiftsImpl({ userId: reader.id, dbx: db })
+			const slotOfItemId = new Map([...itemIdOfSlot.entries()].map(([slot, id]) => [id, slot]))
 			if (edit.kind !== 'ok' || organize.kind !== 'ok' || listRead.kind !== 'ok') throw new Error('the owner could not read their own list')
 
 			const bySlot = (a: ItemView, b: ItemView) => a.slot - b.slot
@@ -94,7 +134,7 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 				.map(({ id, type, ...rest }) => ({ group: indexOfId.get(id) ?? -1, type, rest: asData(rest) }))
 				.sort((a, b) => a.group - b.group)
 
-			const mine = [...myLists.public, ...myLists.private, ...myLists.giftIdeas].find(row => row.id === list.id)
+			const mine = [...myLists.public, ...myLists.private, ...myLists.giftIdeas].find(row => row.id === readList.id)
 
 			return {
 				touched: touched.sort((a, b) => a - b),
@@ -106,7 +146,23 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 					myListsItemCount: mine ? mine.itemCount : null,
 					received: {
 						gifts: received.gifts
-							.map(gift => ({ slot: slotOfTitle(gift.itemTitle), gifters: [...gift.gifterNames].sort(), quantity: gift.quantity }))
+							.map(gift => ({
+								slot: slotOfTitle(gift.itemTitle),
+								gifters: [...gift.gifterNames].sort(),
+								quantity: gift.quantity,
+								sent: asData({
+									type: sent(gift.type),
+									itemSlot: slotOfItemId.get(gift.itemId) ?? -1,
+									itemUrl: sent(gift.itemUrl),
+									itemPrice: sent(gift.itemPrice),
+									itemImageUrl: sent(gift.itemImageUrl),
+									onThisList: gift.listId === readList.id,
+									listName: sent(gift.listName),
+									hasRevealTime: gift.archivedAt instanceof Date,
+									recipientKind: sent(gift.recipientKind),
+									recipientIsReader: gift.recipientId === reader.id,
+								}),
+							}))
 							.sort((a, b) => a.slot - b.slot || a.gifters[0].localeCompare(b.gifters[0])),
 						addons: received.addons.map(addon => addon.description),
 					},
@@ -213,13 +269,27 @@ export async function driver(plan: Plan, observe: Observe): Promise<void> {
 			}
 		}
 
-		observe('init', { view: (await readView()).view })
-		for (let i = 0; i < plan.length; i++) {
-			const result = await run(plan[i])
-			const { view, touched } = await readView()
-			const facts = await readFacts()
-			const observation: StepObservation = { step: i, result, view, touched, ...facts }
-			observe('step', observation)
+		// Production throwing is an observation, not a failed run: the check
+		// rejects it under its own law, and the history stops there.
+		let at = -1
+		let phase: CrashObservation['phase'] = 'read'
+		try {
+			observe('init', { view: (await readView()).view, bystander: (await readView(bystander, otherList)).view })
+			for (let i = 0; i < plan.length; i++) {
+				at = i
+				phase = 'action'
+				const result = await run(plan[i])
+				phase = 'read'
+				const { view, touched } = await readView()
+				const facts = await readFacts()
+				const observation: StepObservation = { step: i, result, view, touched, ...facts }
+				observe('step', observation)
+			}
+			phase = 'read'
+			observe('end', await readView(bystander, otherList))
+		} catch (error) {
+			const crash: CrashObservation = { step: at, phase, error: describeError(error) }
+			observe('crash', crash)
 		}
 	} finally {
 		await db.delete(users).where(inArray(users.id, userIds))

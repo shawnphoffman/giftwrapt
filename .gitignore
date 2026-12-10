@@ -35,3 +35,7 @@ CLAUDE.md
 
 # Paraglide compile cache
 project.inlang/cache/
+
+# The gap check (oracle-gaps, from @tanstack/oracles) works in a folder like
+# this while it runs and removes it when it ends.
+.oracle-gaps-*/

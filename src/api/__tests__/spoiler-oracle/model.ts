@@ -17,23 +17,18 @@
 //      claim" requires production to keep the group in place.
 // Everything else the recipient is sent is computed with no claim data.
 
+import type { Observation } from '@tanstack/oracles'
+
 import type { Plan, Step } from './history'
-import type {
-	ClaimFact,
-	GroupView,
-	InitialObservation,
-	ItemView,
-	Observation,
-	RecipientResult,
-	RecipientView,
-	StepObservation,
-} from './observations'
+import type { ClaimFact, GroupView, InitialObservation, ItemView, RecipientResult, RecipientView, StepObservation } from './observations'
 
 type ModelItem = { quantity: number; archived: boolean; deleted: boolean; group: number | null; groupSortOrder: number | null }
 
 export type ExpectedStep = { result: RecipientResult | null; view: RecipientView }
 
-export type Expected = { steps: ReadonlyArray<ExpectedStep> }
+// `bystander` is what the second recipient is owed at the end: exactly what
+// they could read before the first step, or null when the trace has no start.
+export type Expected = { steps: ReadonlyArray<ExpectedStep>; bystander: RecipientView | null }
 
 const OK: RecipientResult = { kind: 'ok' }
 const NOT_FOUND: RecipientResult = { kind: 'error', reason: 'not-found' }
@@ -42,9 +37,13 @@ function stepObservations(trace: ReadonlyArray<Observation>): Array<StepObservat
 	return trace.filter(o => o.checkpoint === 'step').map(o => o.value as StepObservation)
 }
 
-function initialView(trace: ReadonlyArray<Observation>): RecipientView | null {
+function initial(trace: ReadonlyArray<Observation>): InitialObservation | null {
 	const init = trace.find(o => o.checkpoint === 'init')
-	return init ? (init.value as InitialObservation).view : null
+	return init ? (init.value as InitialObservation) : null
+}
+
+function initialView(trace: ReadonlyArray<Observation>): RecipientView | null {
+	return initial(trace)?.view ?? null
 }
 
 // The columns the model does not predict, as first sent to the recipient.
@@ -161,7 +160,25 @@ export function model(plan: Plan, trace: ReadonlyArray<Observation>): Expected {
 		const revealed = new Set(all.filter(([, item]) => item.archived).map(([slot]) => slot))
 		const gifts = claimsAfter
 			.filter(c => revealed.has(c.slot))
-			.map(c => ({ slot: c.slot, gifters: [GIFTER_NAMES[c.gifter]], quantity: c.quantity }))
+			.map(c => ({
+				slot: c.slot,
+				gifters: [GIFTER_NAMES[c.gifter]],
+				quantity: c.quantity,
+				// The driver creates every item with a title and a quantity
+				// and nothing else, on the one list, for the one recipient.
+				sent: {
+					type: 'item',
+					itemSlot: c.slot,
+					itemUrl: null,
+					itemPrice: null,
+					itemImageUrl: null,
+					onThisList: true,
+					listName: LIST_NAME,
+					hasRevealTime: true,
+					recipientKind: 'self',
+					recipientIsReader: true,
+				},
+			}))
 			.sort((a, b) => a.slot - b.slot || a.gifters[0].localeCompare(b.gifters[0]))
 		return {
 			edit,
@@ -183,8 +200,16 @@ export function model(plan: Plan, trace: ReadonlyArray<Observation>): Expected {
 		steps.push({ result, view: project(observed[i].claims) })
 	})
 
-	return { steps }
+	return { steps, bystander: initial(trace)?.bystander ?? null }
 }
+
+// The name the driver gives the list.
+export const LIST_NAME = 'Wishlist'
+
+// The bystander's items take slots from here up, and their group this index,
+// so they can never be mistaken for the first recipient's.
+export const BYSTANDER_SLOT = 900
+export const BYSTANDER_GROUP = 900
 
 // The display names the driver gives the two gifters.
 export const GIFTER_NAMES = ['Gifter Zero', 'Gifter One'] as const

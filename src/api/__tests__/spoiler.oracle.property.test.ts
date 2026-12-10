@@ -1,143 +1,148 @@
-// The spoiler oracle. Law: until the recipient reveals an item, nothing the
-// recipient can read differs because of what gifters did to it.
+// The spoiler oracle, registered through `oracleProperty` from
+// @tanstack/oracles. Every test in this file comes from that one call: the
+// hand-built histories (each must hold and reach its states), the
+// calibrations (wrong answers the check must reject), and the generated
+// histories at two fixed seeds and one fresh seed.
 //
-// Authority: docs/logic.md, "Spoiler protection & reveal" and
-// "Pending-deletion (recipient deleted, gifter alerted)".
-// Limits: one owner, two gifters, one wishlist; the recipient actions and the
-// four recipient reads the driver uses. Not emails, the MCP tools, the mobile
-// API, admin pages, races, or what a gifter may see.
-//
-// The parts (history, model, driver, check) keep the shapes
-// `oracleProperty` from @tanstack/oracles takes. The package is younger than
-// this repo's seven-day install rule allows, so for now a fast-check property
-// runs them; see plan 44.
+// The parts live in ./spoiler-oracle/. How it is built and how to add to it:
+// docs/architecture.md, "Oracles".
 
-import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import type { Observation } from '@tanstack/oracles'
+import { oracleProperty } from '@tanstack/oracles'
 
-import { check, LAW } from './spoiler-oracle/check'
+import { check, LAW, NO_ERROR_LAW, OTHER_LIST_LAW } from './spoiler-oracle/check'
 import { driver } from './spoiler-oracle/driver'
-import type { History } from './spoiler-oracle/history'
-import { constructed, historyArbitrary, resolve, STATES } from './spoiler-oracle/history'
+import { constructed, fixed, historyArbitrary, resolve, STATES } from './spoiler-oracle/history'
 import { model, reached } from './spoiler-oracle/model'
-import type { Observation, StepObservation, Verdict } from './spoiler-oracle/observations'
-
-const RUNS = Number(process.env.ORACLE_RUNS ?? 150)
-const FIXED_SEEDS = [20261205, 44]
-
-async function runHistory(history: History) {
-	const plan = resolve(history)
-	const trace: Array<Observation> = []
-	await driver(plan, (checkpoint, value) => trace.push({ checkpoint, value }))
-	const expected = model(plan, trace)
-	return { plan, trace, expected, verdict: check(plan, trace, expected) }
-}
-
-function explain(verdict: Verdict): string {
-	if (verdict.kind === 'pass') return 'pass'
-	return `${verdict.law}: ${verdict.difference} at ${verdict.checkpoint}\n${JSON.stringify(verdict.values, null, 2)}`
-}
+import type { EndObservation, StepObservation } from './spoiler-oracle/observations'
 
 // Rewrites the last step's observation, the way a broken read would.
-function corruptLastStep(trace: ReadonlyArray<Observation>, change: (step: StepObservation) => void): Array<Observation> {
+function corruptLastStep(
+	trace: ReadonlyArray<Observation>,
+	change: (step: StepObservation, steps: ReadonlyArray<StepObservation>) => void
+) {
 	const copy = structuredClone(trace) as Array<Observation>
-	const last = copy.filter(o => o.checkpoint === 'step').at(-1)
-	if (!last) throw new Error('the history has no steps')
-	change(last.value as StepObservation)
+	const steps = copy.filter(o => o.checkpoint === 'step').map(o => o.value as StepObservation)
+	const last = steps.at(-1)
+	if (!last) return undefined
+	change(last, steps)
 	return copy
 }
 
-describe('spoiler oracle', () => {
-	describe('constructed histories', () => {
-		for (const entry of constructed) {
-			it(`${entry.name}: holds, and enters ${entry.enters.join(', ')}`, async () => {
-				const { plan, trace, verdict } = await runHistory(entry.history)
-				expect(explain(verdict)).toBe('pass')
-				const states = reached(plan, trace)
-				for (const state of entry.enters) expect(states, `never entered "${state}"`).toContain(state)
-			})
-		}
-
-		it('between them, enter every declared state', () => {
-			const entered = new Set(constructed.flatMap(entry => entry.enters))
-			for (const state of STATES) expect(entered).toContain(state)
-		})
-	})
-
+oracleProperty({
+	id: 'spoiler-protection',
+	law: {
+		statement: 'Until the recipient reveals an item, nothing the recipient can read differs because of what gifters did to it.',
+		authority: 'docs/logic.md, "Spoiler protection & reveal" and "Pending-deletion (recipient deleted, gifter alerted)".',
+		limits:
+			'One owner, two gifters, one wishlist; the recipient actions and the recipient reads the driver uses. Not emails, the MCP tools, the mobile API, admin pages, races, or what a gifter may see. One exception, kept on purpose: a pick-one group with a revealed pick stays as it is while another member has a hidden claim.',
+	},
+	// The production code the gap check changes and expects this oracle to
+	// notice. A function entry owns that function and what it calls.
+	owns: [
+		'src/lib/item-visibility.ts',
+		'src/lib/reveal.ts#tidyGroupsAfterArchive',
+		'src/api/received.ts#getReceivedGiftsImpl',
+		'src/api/_items-impl.ts#deleteItemImpl',
+		'src/api/_items-extra-impl.ts#archiveItemImpl',
+		'src/api/_items-extra-impl.ts#getItemsForListEditImpl',
+		'src/api/_groups-impl.ts#assignItemsToGroupImpl',
+		'src/api/_groups-impl.ts#placeItemsInGroup',
+	],
+	histories: {
+		arbitrary: historyArbitrary,
+		states: STATES,
+		// Per campaign. `ORACLE_RUNS_MULTIPLIER=4 pnpm test:oracle` runs more.
+		runs: 150,
+		fixedSeeds: [20261205, 44],
+		// The hand-built histories ignore the generated base, so one is enough.
+		bases: 1,
+		constructed: constructed.map(entry => ({ name: entry.name, enters: entry.enters, build: () => entry.history })),
+		fixed,
+	},
+	resolve,
+	model,
+	reached,
+	driver,
+	check,
 	// Each calibration hands the check a wrong answer it must reject under
 	// the spoiler law. A check that passes one of these is not checking.
-	describe('calibrations', () => {
-		const history = (name: string) => constructed.find(entry => entry.name === name)!.history
-
-		const expectRejected = (verdict: Verdict, checkpoint: RegExp) => {
-			expect(verdict.kind).toBe('violation')
-			if (verdict.kind !== 'violation') return
-			expect(verdict.law).toBe(LAW)
-			expect(verdict.checkpoint).toMatch(checkpoint)
-		}
-
-		it('rejects a claim count on an edit-view item', async () => {
-			const { plan, trace, expected, verdict } = await runHistory(history('a claimed item'))
-			expect(explain(verdict)).toBe('pass')
-			const corrupted = corruptLastStep(trace, step => {
-				step.view.edit[0].rest.claimCount = 1
-			})
-			expectRejected(check(plan, corrupted, expected), /edit view/)
-		})
-
-		it('rejects an unrevealed claimed item in received gifts', async () => {
-			const { plan, trace, expected, verdict } = await runHistory(history('a claimed item'))
-			expect(explain(verdict)).toBe('pass')
-			const corrupted = corruptLastStep(trace, step => {
-				;(step.view.received.gifts as Array<unknown>).push({ slot: 0, gifters: ['Gifter Zero'], quantity: 1 })
-			})
-			expectRejected(check(plan, corrupted, expected), /received gifts/)
-		})
-
-		it('rejects a deleted claimed item left in the organize view', async () => {
-			const { plan, trace, expected, verdict } = await runHistory(history('a deleted item with a live claim').slice(0, 3))
-			expect(explain(verdict)).toBe('pass')
-			const before = (trace.filter(o => o.checkpoint === 'step')[1].value as StepObservation).view.organize[0]
-			const corrupted = corruptLastStep(trace, step => {
-				;(step.view.organize as Array<unknown>).push(before)
-			})
-			expectRejected(check(plan, corrupted, expected), /organize view/)
-		})
-
-		it('rejects a gifter action that stamps a row the recipient reads', async () => {
-			const { plan, trace, expected, verdict } = await runHistory(history('a claimed item'))
-			expect(explain(verdict)).toBe('pass')
-			const corrupted = corruptLastStep(trace, step => {
-				;(step.touched as Array<number>).push(0)
-			})
-			expectRejected(check(plan, corrupted, expected), /rows changed/)
-		})
-
-		it('rejects a revealed off-list gift nobody revealed', async () => {
-			const { plan, trace, expected, verdict } = await runHistory(history('a revealed item'))
-			expect(explain(verdict)).toBe('pass')
-			const corrupted = corruptLastStep(trace, step => {
-				;(step.view.received.addons as Array<string>).push('An off-list gift')
-			})
-			expectRejected(check(plan, corrupted, expected), /received gifts/)
-		})
-	})
-
-	describe('generated histories', () => {
-		const property = () =>
-			fc.asyncProperty(historyArbitrary, async history => {
-				const { verdict } = await runHistory(history)
-				if (verdict.kind !== 'pass') throw new Error(explain(verdict))
-			})
-
-		for (const seed of FIXED_SEEDS) {
-			it(`holds for ${RUNS} histories at seed ${seed}`, async () => {
-				await fc.assert(property(), { numRuns: RUNS, seed, endOnFailure: false })
-			})
-		}
-
-		it(`holds for ${RUNS} histories at a fresh seed`, async () => {
-			await fc.assert(property(), { numRuns: RUNS })
-		})
-	})
+	calibrations: [
+		{
+			name: 'a claim count on an edit-view item',
+			law: LAW,
+			difference: /edit view/,
+			history: { constructed: 'a claimed item' },
+			corrupt: trace =>
+				corruptLastStep(trace, step => {
+					step.view.edit[0].rest.claimCount = 1
+				}),
+		},
+		{
+			name: 'an unrevealed claimed item in received gifts',
+			law: LAW,
+			difference: /received gifts/,
+			history: { constructed: 'a claimed item' },
+			corrupt: trace =>
+				corruptLastStep(trace, step => {
+					;(step.view.received.gifts as Array<unknown>).push({ slot: 0, gifters: ['Gifter Zero'], quantity: 1, sent: {} })
+				}),
+		},
+		{
+			name: 'a deleted claimed item left in the organize view',
+			law: LAW,
+			difference: /organize view/,
+			history: { fixed: 'a claimed item, just deleted' },
+			corrupt: trace =>
+				corruptLastStep(trace, (step, steps) => {
+					// The row as it was before the delete.
+					;(step.view.organize as Array<unknown>).push(steps[1].view.organize[0])
+				}),
+		},
+		{
+			name: 'a gifter action that stamps a row the recipient reads',
+			law: LAW,
+			difference: 'a gifter action changed a row the recipient can read',
+			history: { constructed: 'a claimed item' },
+			corrupt: trace =>
+				corruptLastStep(trace, step => {
+					;(step.touched as Array<number>).push(0)
+				}),
+		},
+		{
+			name: 'a revealed off-list gift nobody revealed',
+			law: LAW,
+			difference: /received gifts/,
+			history: { constructed: 'a revealed item' },
+			corrupt: trace =>
+				corruptLastStep(trace, step => {
+					;(step.view.received.addons as Array<string>).push('An off-list gift')
+				}),
+		},
+		{
+			name: "a pick-one cascade that reaches another recipient's list",
+			law: OTHER_LIST_LAW,
+			difference: /another recipient's list changed/,
+			history: { constructed: 'a revealed pick in a pick-one group' },
+			corrupt: trace => {
+				const copy = structuredClone(trace) as Array<Observation>
+				const end = copy.find(o => o.checkpoint === 'end')?.value as EndObservation | undefined
+				if (!end)
+					return undefined
+					// The member still on their list, archived with the pick.
+				;(end.view.edit as Array<unknown>).shift()
+				return copy
+			},
+		},
+		{
+			name: 'production throwing on a read',
+			law: NO_ERROR_LAW,
+			difference: /production threw/,
+			history: { constructed: 'a claimed item' },
+			corrupt: trace => [
+				...trace.filter(o => o.checkpoint === 'init'),
+				{ checkpoint: 'crash', value: { step: 1, phase: 'read', error: 'Error: a broken read' } },
+			],
+		},
+	],
 })

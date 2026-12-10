@@ -1,22 +1,6 @@
-// The shapes the driver records and the model predicts. Pure types plus the
-// verdict helpers, which mirror `pass` / `differs` from @tanstack/oracles so
-// the check moves under `oracleProperty` without a rewrite. Nothing here may
-// import production code.
-
-import { isDeepStrictEqual } from 'node:util'
-
-export type Observation = { checkpoint: string; value: unknown }
-
-export type Verdict =
-	| { kind: 'pass' }
-	| { kind: 'violation'; checkpoint: string; difference: string; law?: string; values?: { actual: unknown; expected: unknown } }
-
-export const pass: Verdict = { kind: 'pass' }
-
-export function differs(checkpoint: string, law: string, actual: unknown, expected: unknown, difference?: string): Verdict | undefined {
-	if (isDeepStrictEqual(actual, expected)) return undefined
-	return { kind: 'violation', checkpoint, law, difference: difference ?? `${checkpoint} differs`, values: { actual, expected } }
-}
+// The shapes the driver records and the model predicts. Pure types: the
+// observation and verdict types themselves come from @tanstack/oracles.
+// Nothing here may import production code.
 
 // One item as the recipient is sent it, with database ids replaced by the
 // slot and the group index so two runs compare.
@@ -35,7 +19,24 @@ export type ItemView = {
 
 export type GroupView = { group: number; type: string; rest: Record<string, unknown> }
 
-export type ReceivedGiftView = { slot: number; gifters: ReadonlyArray<string>; quantity: number }
+export type ReceivedGiftView = {
+	slot: number
+	gifters: ReadonlyArray<string>
+	quantity: number
+	// The row's other fields, with ids turned into facts two runs share.
+	sent: {
+		type: string
+		itemSlot: number
+		itemUrl: string | null
+		itemPrice: string | null
+		itemImageUrl: string | null
+		onThisList: boolean
+		listName: string
+		hasRevealTime: boolean
+		recipientKind: string
+		recipientIsReader: boolean
+	}
+}
 
 // Everything the recipient can read about the list, after one step.
 export type RecipientView = {
@@ -72,4 +73,12 @@ export type StepObservation = {
 	pendingDeletion: ReadonlyArray<number>
 }
 
-export type InitialObservation = { view: RecipientView }
+// `bystander` is what a second recipient, whose list no history touches, can
+// read before the first step.
+export type InitialObservation = { view: RecipientView; bystander: RecipientView }
+
+// The same read after the last step, with the bystander's rows that changed.
+export type EndObservation = { view: RecipientView; touched: ReadonlyArray<number> }
+
+// Production threw. `step` is -1 when the first read threw, before any step.
+export type CrashObservation = { step: number; phase: 'action' | 'read'; error: string }

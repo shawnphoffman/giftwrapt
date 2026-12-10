@@ -220,6 +220,20 @@ export const constructed: ReadonlyArray<{ name: string; enters: ReadonlyArray<st
 	},
 ]
 
+// Named histories that are not there to reach a state: a calibration runs on
+// this one. The recipient has just deleted an item a gifter claimed.
+export const fixed: ReadonlyArray<{ name: string; history: History; enters: ReadonlyArray<string> }> = [
+	{
+		name: 'a claimed item, just deleted',
+		enters: ['claimed', 'pending-deletion'],
+		history: [
+			{ kind: 'createItem', quantity: 1 },
+			{ kind: 'claim', gifter: 1, item: 0, quantity: 1 },
+			{ kind: 'deleteItem', item: 0 },
+		],
+	},
+]
+
 export const STATES = [
 	'claimed',
 	'over-claimed',
