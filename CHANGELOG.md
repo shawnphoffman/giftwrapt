@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.19.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.2...v1.19.0) (2026-12-11)
+
+
+### Features
+
+* **lists:** upload an image to an off-list gift ([45b68d4](https://github.com/shawnphoffman/giftwrapt/commit/45b68d42afc7c017d9cf4655f65fce769902b67f))
+* **mcp:** say whose list each result is on and require a list on writes ([b27c0d1](https://github.com/shawnphoffman/giftwrapt/commit/b27c0d1af97b0dc0f8a1636985232ded8ee57982))
+* **ui:** remember each page's date range across visits ([7bcc23c](https://github.com/shawnphoffman/giftwrapt/commit/7bcc23c843c7c743515b3c381114a90de7117f01))
+
+
+### Bug Fixes
+
+* **comments:** hide comments from viewers the list's owner restricted ([084b53b](https://github.com/shawnphoffman/giftwrapt/commit/084b53b6d790d79eb538e179c3f8322c1e0e3693))
+* **groups:** treat a deleted item that had a claim as gone when grouping ([86cd0d2](https://github.com/shawnphoffman/giftwrapt/commit/86cd0d221379e423c4c79934afc371b6f3af82b7))
+* **items:** answer not-found when reordering a deleted item that had a claim ([311d6e2](https://github.com/shawnphoffman/giftwrapt/commit/311d6e2160f22874d22b2e98f97a42cf2c2aba58))
+* **items:** widen the add and edit item dialogs ([7574c21](https://github.com/shawnphoffman/giftwrapt/commit/7574c2144da5f0a49bf41b20115e886825afd431))
+* **lists:** stop the editor picker overflowing the settings sheet ([725bfe1](https://github.com/shawnphoffman/giftwrapt/commit/725bfe1690144fafdc5055697fe2a1a32acae1c2))
+* **purchases:** give dependents their own row on the purchases page ([d77ebdb](https://github.com/shawnphoffman/giftwrapt/commit/d77ebdb9eaefc5ecf12d6b7018be8bfd78013a6f))
+* **purchases:** one rule for who may edit a purchase's details ([c93fed6](https://github.com/shawnphoffman/giftwrapt/commit/c93fed65e59947dff1be59eee3c8527d32e651d6))
+* **ui:** keep selects and their dropdowns inside their container ([8cbc8fb](https://github.com/shawnphoffman/giftwrapt/commit/8cbc8fbab2121497bce8fb16ddec0a64c4b0edad))
+* **ui:** make the calendar's month arrows clickable across the whole button ([090791f](https://github.com/shawnphoffman/giftwrapt/commit/090791fd318d02d529180f076e77356f4c857739))
+
 ## [1.18.2](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.1...v1.18.2) (2026-12-01)
 
 
