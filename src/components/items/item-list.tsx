@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import type { Priority } from '@/db/schema/enums'
 import { useMoney } from '@/hooks/use-money'
 import { claimStatsByCategory } from '@/lib/category-claims'
+import { pickOneLockedItemIds } from '@/lib/group-locks'
 import { parseAmount } from '@/lib/i18n/format'
 import { type CategoryKey, categoryKeyOfEntry, type CategorySummary } from '@/lib/item-categories'
 import { buildListEntries, compareWithinPriority, type ListEntry } from '@/lib/list-entries'
@@ -228,10 +229,25 @@ export function ItemListView({ items, groups = [], categories = NO_CATEGORIES, f
 		return preset ? { min: preset.min, max: preset.max } : null
 	}, [pricePreset, customMin, customMax])
 
+	// Every member of each group, before any filter. A group's locks depend
+	// on members a filter may hide (the claimed one, under Unpurchased), so
+	// GroupViewBlock is always given the full set to work them out from.
+	const groupMembers = useMemo(() => {
+		const map = new Map<number, Array<ItemWithGifts>>()
+		for (const entry of buildListEntries({ items, groups })) {
+			if (entry.kind === 'group') map.set(entry.group.id, entry.items)
+		}
+		return map
+	}, [items, groups])
+
 	const filteredItems = useMemo(() => {
 		let out = items
-		if (filter === 'unpurchased') out = out.filter(i => i.gifts.length === 0)
-		else if (filter === 'purchased') out = out.filter(i => i.gifts.length > 0)
+		if (filter === 'unpurchased') {
+			// The rest of a Pick One group whose pick is made can't be bought,
+			// so it isn't unpurchased either.
+			const locked = pickOneLockedItemIds(items, groups)
+			out = out.filter(i => i.gifts.length === 0 && !locked.has(i.id))
+		} else if (filter === 'purchased') out = out.filter(i => i.gifts.length > 0)
 		if (vendorFilter.size > 0) {
 			out = out.filter(i => vendorFilter.has(effectiveVendorId(i)))
 		}
@@ -246,7 +262,7 @@ export function ItemListView({ items, groups = [], categories = NO_CATEGORIES, f
 			})
 		}
 		return out
-	}, [items, filter, vendorFilter, activePriceRange])
+	}, [items, groups, filter, vendorFilter, activePriceRange])
 
 	const entries = useMemo(() => {
 		const base = buildListEntries({ items: filteredItems, groups }).filter(e => e.kind !== 'group' || e.items.length > 0)
@@ -294,7 +310,7 @@ export function ItemListView({ items, groups = [], categories = NO_CATEGORIES, f
 				<ItemRow item={entry.item} />
 			</div>
 		) : (
-			<GroupViewBlock key={`group-${entry.group.id}`} group={entry.group} items={entry.items} />
+			<GroupViewBlock key={`group-${entry.group.id}`} group={entry.group} items={entry.items} allItems={groupMembers.get(entry.group.id)} />
 		)
 
 	const toggleVendor = (id: string) => {

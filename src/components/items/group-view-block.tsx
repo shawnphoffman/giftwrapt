@@ -2,17 +2,23 @@ import { Fragment } from 'react'
 
 import type { GroupSummary, ItemWithGifts } from '@/api/lists'
 import PriorityIcon from '@/components/common/priority-icon'
-import { computeRemainingClaimableQuantity } from '@/lib/gifts'
+import { computeGroupLocks } from '@/lib/group-locks'
 import { priorityRingClass, priorityTabBgClass } from '@/lib/priority-classes'
 import { cn } from '@/lib/utils'
 
 import { GroupBadge } from './group-badge'
 import { GroupConnector } from './group-connector'
-import ItemRow, { type LockReason } from './item-row'
+import ItemRow from './item-row'
 
 type Props = {
 	group: GroupSummary
 	items: Array<ItemWithGifts>
+	/**
+	 * Every member of the group, in group order, when `items` is a filtered
+	 * subset. Locks are worked out from these, so hiding the claimed member
+	 * doesn't make the rest look open. Defaults to `items`.
+	 */
+	allItems?: Array<ItemWithGifts>
 	/**
 	 * Renders the members as gift ideas (see ItemRow's `giftIdea`). The group
 	 * rules still apply: a claimed idea is deleted, so the next idea in an
@@ -21,31 +27,10 @@ type Props = {
 	giftIdea?: { onClaim: (item: ItemWithGifts) => void }
 }
 
-export function GroupViewBlock({ group, items, giftIdea }: Props) {
+export function GroupViewBlock({ group, items, allItems, giftIdea }: Props) {
 	if (items.length === 0) return null
 
-	// Group locking rules, mirroring the server guards in api/gifts.ts.
-	const lockByItemId = new Map<number, LockReason>()
-	if (group.type === 'order') {
-		let sawUnfilled = false
-		for (const item of items) {
-			if (sawUnfilled) lockByItemId.set(item.id, 'order')
-			if (!sawUnfilled) {
-				const remaining = computeRemainingClaimableQuantity(
-					item.quantity,
-					item.gifts.map(g => ({ quantity: g.quantity }))
-				)
-				if (remaining > 0) sawUnfilled = true
-			}
-		}
-	} else {
-		const anyClaimed = items.some(i => i.gifts.length > 0)
-		if (anyClaimed) {
-			for (const item of items) {
-				if (item.gifts.length === 0) lockByItemId.set(item.id, 'or')
-			}
-		}
-	}
+	const lockByItemId = computeGroupLocks(group.type, allItems ?? items)
 
 	const hasPriorityTab = group.priority !== 'normal'
 
