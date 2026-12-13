@@ -262,8 +262,8 @@ async function sendAnniversaryReminders(db: SchemaDatabase, now: Date, leadDays:
 	const month = target.getUTCMonth() + 1 // 1-12
 	const day = target.getUTCDate()
 
-	// SQL date comparison on month/day. partnerAnniversary is stored as
-	// a date string 'YYYY-MM-DD'. Extract MM and DD via substring.
+	// SQL date comparison on month/day. partnerAnniversary is a Postgres
+	// `date` column, so EXTRACT reads the parts directly.
 	const rows = await db
 		.select({
 			id: users.id,
@@ -278,8 +278,8 @@ async function sendAnniversaryReminders(db: SchemaDatabase, now: Date, leadDays:
 			sql`${users.partnerAnniversary} IS NOT NULL
 				AND ${users.partnerId} IS NOT NULL
 				AND ${users.banned} = false
-				AND CAST(substr(${users.partnerAnniversary}, 6, 2) AS INTEGER) = ${month}
-				AND CAST(substr(${users.partnerAnniversary}, 9, 2) AS INTEGER) = ${day}`
+				AND EXTRACT(MONTH FROM ${users.partnerAnniversary}) = ${month}
+				AND EXTRACT(DAY FROM ${users.partnerAnniversary}) = ${day}`
 		)
 
 	if (rows.length === 0) return 0

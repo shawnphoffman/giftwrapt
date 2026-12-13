@@ -5,9 +5,10 @@
 
 import { makeUser } from '@test/integration/factories'
 import { withRollback } from '@test/integration/setup'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 
-import { userRelationLabels } from '@/db/schema'
+import { userRelationLabels, users } from '@/db/schema'
 
 import { relationshipRemindersImpl } from '../relationship-reminders'
 
@@ -17,7 +18,7 @@ vi.mock('@/lib/resend', () => ({
 	sendValentinesDayReminderEmail: vi.fn(() => Promise.resolve(null)),
 }))
 
-const { sendParentsDayReminderEmail, sendValentinesDayReminderEmail } = await import('@/lib/resend')
+const { sendParentsDayReminderEmail, sendPartnerAnniversaryReminderEmail, sendValentinesDayReminderEmail } = await import('@/lib/resend')
 
 function settingsFor(country: string) {
 	return {
@@ -97,6 +98,31 @@ describe('relationshipRemindersImpl banned users', () => {
 			const result = await relationshipRemindersImpl({ db: tx, now: MAY_2, settings })
 			expect(result.mothersDayReminders).toBe(1)
 			expect(vi.mocked(sendParentsDayReminderEmail).mock.calls.map(([email]) => email)).toEqual([active.email])
+		})
+	})
+})
+
+describe('relationshipRemindersImpl anniversaries', () => {
+	// today + 7 == Sept 19.
+	const SEPT_12 = new Date('2027-09-12T12:00:00Z')
+
+	it('reminds a partner a week before the anniversary and skips other dates', async () => {
+		vi.mocked(sendPartnerAnniversaryReminderEmail).mockClear()
+		await withRollback(async tx => {
+			const a = await makeUser(tx, { name: 'A' })
+			const due = await makeUser(tx, { name: 'Due', partnerId: a.id })
+			const other = await makeUser(tx, { name: 'Other', partnerId: a.id })
+			await tx.update(users).set({ partnerAnniversary: '2015-09-19' }).where(eq(users.id, due.id))
+			await tx.update(users).set({ partnerAnniversary: '2015-10-19' }).where(eq(users.id, other.id))
+			const settings = {
+				...settingsFor('US'),
+				enableValentinesDayReminders: false,
+				enableAnniversaryReminders: true,
+				enableAnniversaryReminderEmails: true,
+			}
+			const result = await relationshipRemindersImpl({ db: tx, now: SEPT_12, settings })
+			expect(result.anniversaryReminders).toBe(1)
+			expect(vi.mocked(sendPartnerAnniversaryReminderEmail).mock.calls.map(([email]) => email)).toEqual([due.email])
 		})
 	})
 })
