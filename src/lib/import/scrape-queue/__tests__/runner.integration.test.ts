@@ -1,6 +1,6 @@
 import { makeList, makeUser } from '@test/integration/factories'
 import { withRollback } from '@test/integration/setup'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Database } from '@/db'
@@ -280,21 +280,7 @@ describe('processForUser - failure path', () => {
 	})
 })
 
-// Advisory-lock collision is exercised in production by two concurrent
-// connections (a cron tick + a manual run-once for the same user). pglite
-// is single-connection, so the same session that holds the lock can
-// re-acquire it - we cannot reproduce the cross-connection collision
-// inside the rollback transaction. The contract is enforced by:
-//
-//   1. The runner's `pg_try_advisory_lock` call (verified by inspection;
-//      same shape as `intelligence/runner.ts`).
-//   2. Real Postgres semantics in production.
-//
-// Leaving an `it.skip` here so the missing test is visible in the suite
-// and a future test runner with two-connection support (testcontainers,
-// pgmem, etc) can drop the skip.
-describe('processForUser - advisory-lock collision', () => {
-	it.skip('returns "lock-held" when the per-user lock is already held (needs real Postgres)', () => {
-		void sql // keep import alive; real test goes here.
-	})
-})
+// Advisory-lock collision needs two connections (a cron tick + a manual
+// run-once for the same user). pglite is single-connection, and a session
+// can always re-take its own lock, so the collision is covered against real
+// Postgres in `src/lib/__tests__/advisory-lock.pg.test.ts` instead.

@@ -2,7 +2,7 @@
 // user (or, in the cron tick, distinct users with ready jobs). Mirrors
 // the shape of `src/lib/intelligence/runner.ts`:
 //
-//   - Per-user `pg_try_advisory_lock` keyed by
+//   - Per-user advisory lock (`tryAdvisoryLock`) keyed by
 //     `itemScrapeQueueLockKeySql(userId)` so concurrent triggers
 //     (cron + a manual run-once + a long-lived worker) cannot
 //     double-spend on the same user.
@@ -29,6 +29,7 @@ import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm'
 
 import type { Database, SchemaDatabase } from '@/db'
 import { items, itemScrapeJobs, itemScrapeQueueLockKeySql, type NewItemScrapeJob } from '@/db/schema'
+import { tryAdvisoryLock } from '@/lib/advisory-lock'
 import { httpsUpgradeOrNull } from '@/lib/image-url'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { createLogger } from '@/lib/logger'
@@ -174,10 +175,8 @@ export async function processForUser(db: Database, userId: string, opts: Process
 		return { status: 'skipped', reason: 'disabled' }
 	}
 
-	const lockKey = itemScrapeQueueLockKeySql(userId)
-	const lockRes = await db.execute<{ acquired: boolean }>(sql`select pg_try_advisory_lock(${lockKey}) as acquired`)
-	const acquired = lockRes.rows[0]?.acquired === true
-	if (!acquired) {
+	const lock = await tryAdvisoryLock(db, itemScrapeQueueLockKeySql(userId))
+	if (!lock) {
 		return { status: 'skipped', reason: 'lock-held' }
 	}
 
@@ -251,7 +250,7 @@ export async function processForUser(db: Database, userId: string, opts: Process
 		log.error({ userId, err: msg }, 'processForUser failed')
 		return { status: 'error', error: msg }
 	} finally {
-		await db.execute(sql`select pg_advisory_unlock(${lockKey})`)
+		await lock.release()
 	}
 }
 

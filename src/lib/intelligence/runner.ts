@@ -17,6 +17,7 @@ import {
 	recommendationSubItemDismissals,
 	users,
 } from '@/db/schema'
+import { tryAdvisoryLock } from '@/lib/advisory-lock'
 import type { AiCallSource } from '@/lib/ai-call'
 import { createAiModel } from '@/lib/ai-client'
 import { resolveAiConfig, type ResolvedAiConfig } from '@/lib/ai-config'
@@ -71,11 +72,9 @@ async function generateForUserInner(db: Database, userId: string, opts: Generate
 		return { status: 'skipped', runId: null, reason: pre.skipReason }
 	}
 
-	// Try to grab the per-user advisory lock. Released at end of session.
-	const lockKey = intelligenceLockKeySql(userId)
-	const lockRes = await db.execute<{ acquired: boolean }>(sql`select pg_try_advisory_lock(${lockKey}) as acquired`)
-	const acquired = lockRes.rows[0]?.acquired === true
-	if (!acquired) {
+	// Try to grab the per-user advisory lock. Released in the `finally`.
+	const lock = await tryAdvisoryLock(db, intelligenceLockKeySql(userId))
+	if (!lock) {
 		return { status: 'skipped', runId: null, reason: 'lock-held' }
 	}
 
@@ -289,7 +288,7 @@ async function generateForUserInner(db: Database, userId: string, opts: Generate
 			return { status: 'error', runId: run.id, error: msg }
 		}
 	} finally {
-		await db.execute(sql`select pg_advisory_unlock(${lockKey})`)
+		await lock.release()
 	}
 }
 
