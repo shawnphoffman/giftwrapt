@@ -152,6 +152,17 @@
 			}
 		}
 	],
+	"items_comment_show_older": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Afficher {count} commentaire plus ancien",
+				"countPlural=*": "Afficher {count} commentaires plus anciens"
+			}
+		}
+	],
+	"items_comment_hide_older": "Masquer les anciens commentaires",
 	"items_comment_add_button": "Ajouter un commentaire",
 	"items_mention_list_label": "Mentionner quelqu’un",
 	"items_mention_loading": "Chargement des personnes…",

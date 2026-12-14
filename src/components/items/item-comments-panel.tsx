@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { type KeyboardEvent, useEffect, useId, useState } from 'react'
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useSession } from '@/lib/auth-client'
+import { splitOlderComments } from '@/lib/comment-age'
 import { decodeMentionDraft, encodeMentionDraft, type MentionRef } from '@/lib/comment-mentions'
 import { formatDate, formatTimeAgo } from '@/lib/i18n/format'
 import { cn } from '@/lib/utils'
@@ -104,10 +105,27 @@ export default function ItemCommentsPanel({ itemId, onCountChange }: Props) {
 
 	const displayCount = comments?.length ?? 0
 
+	// Old conversation is hidden until asked for. The cutoff is fixed when the
+	// thread opens so a comment can't slip behind the link while it's on screen.
+	const [openedAt] = useState(() => new Date())
+	const [showOlder, setShowOlder] = useState(false)
+	const { older, recent } = useMemo(() => splitOlderComments(comments ?? [], openedAt), [comments, openedAt])
+	const shown = showOlder ? comments : recent
+
 	return (
 		<div className={cn('flex flex-col gap-2 pl-2 border-l', displayCount > 0 ? 'border-blue-600 dark:border-blue-400' : 'border-muted')}>
+			{older.length > 0 && (
+				<button
+					type="button"
+					onClick={() => setShowOlder(v => !v)}
+					aria-expanded={showOlder}
+					className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
+				>
+					{showOlder ? m.items_comment_hide_older() : m.items_comment_show_older({ count: older.length })}
+				</button>
+			)}
 			<AnimatePresence initial={false}>
-				{comments?.map(c => (
+				{shown?.map(c => (
 					<motion.div
 						key={c.id}
 						layout

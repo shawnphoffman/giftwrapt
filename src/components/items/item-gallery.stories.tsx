@@ -54,7 +54,9 @@ const COMMENTED = {
 	stressFull: 9012,
 } as const
 
-const COMMENT_NOW = new Date('2026-04-20T14:32:00Z')
+// Relative to today so the threads stay inside the six-month window that
+// the panel shows by default.
+const COMMENT_NOW = new Date()
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 

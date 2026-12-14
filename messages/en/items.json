@@ -152,6 +152,17 @@
 			}
 		}
 	],
+	"items_comment_show_older": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Show {count} older comment",
+				"countPlural=*": "Show {count} older comments"
+			}
+		}
+	],
+	"items_comment_hide_older": "Hide older comments",
 	"items_comment_add_button": "Add comment",
 	"items_mention_list_label": "Mention someone",
 	"items_mention_loading": "Loading people...",
