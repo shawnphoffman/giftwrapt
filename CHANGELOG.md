@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.20.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.19.0...v1.20.0) (2026-12-26)
+
+
+### Features
+
+* **comments:** hide comments older than six months behind a link ([85371ae](https://github.com/shawnphoffman/giftwrapt/commit/85371ae120a0a563c3a7bfec1394c0e3f2a937d0))
+
+
+### Bug Fixes
+
+* **cron:** send partner anniversary reminders again ([efe43c6](https://github.com/shawnphoffman/giftwrapt/commit/efe43c61c7eade60fe94d18ac598da0c16d2021e))
+* **items:** keep group locks when a filter hides the claimed item ([db81609](https://github.com/shawnphoffman/giftwrapt/commit/db8160937853e6b544e7b512e6faff6a8fb72f0c))
+* **items:** keep purchases when claimed items are bulk deleted ([db5a2b5](https://github.com/shawnphoffman/giftwrapt/commit/db5a2b5607668773acdee7f8c9956ffad06ac912))
+* **items:** tell owners not to delete gifts they received ([ff695e4](https://github.com/shawnphoffman/giftwrapt/commit/ff695e41b11f5aff7b65f0b66e96912f16e0a9bd))
+* **items:** warn that listed items may already be claimed ([2482c2c](https://github.com/shawnphoffman/giftwrapt/commit/2482c2cfbf3b26d1811e63eb1872b2fa97916bf4))
+* **jobs:** hold per-user job locks in a transaction ([3487553](https://github.com/shawnphoffman/giftwrapt/commit/3487553baffd0c9db31522cbf2d66946a64d0bdb))
+
 ## [1.19.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.18.2...v1.19.0) (2026-12-11)
 
 
