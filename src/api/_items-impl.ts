@@ -10,14 +10,14 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { type SchemaDatabase } from '@/db'
-import { giftedItems, itemCategories, itemGroups, items, lists } from '@/db/schema'
+import { itemCategories, itemGroups, items, lists } from '@/db/schema'
 import { priorityEnumValues, statusEnumValues } from '@/db/schema/enums'
 import type { Item } from '@/db/schema/items'
 import { httpsUpgradeOrNull } from '@/lib/image-url'
+import { afterItemsRemoved, holdOrDeleteItems } from '@/lib/item-removal'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
-import { itemsCreatedTotal, itemsPendingDeletionTotal } from '@/lib/observability/metrics'
-import { dispatchOrphanClaimEmails, resolveListRecipientName } from '@/lib/orphan-claims'
+import { itemsCreatedTotal } from '@/lib/observability/metrics'
 import { canEditListAsAnyone } from '@/lib/permissions'
 import { loadCachedScrapeRating } from '@/lib/scrapers/cache'
 import { getAppSettings } from '@/lib/settings-loader'
@@ -315,28 +315,13 @@ export async function deleteItemImpl(args: {
 	// If any active claims exist on the item, this becomes a pending-deletion
 	// flip rather than a hard-delete. The item disappears from the
 	// recipient's view (and every other non-claimer surface) but its claims
-	// stay live so gifters can act on the orphan via the alert UI.
-	const claimCount = await dbx.$count(giftedItems, eq(giftedItems.itemId, input.itemId))
-	if (claimCount > 0) {
-		await dbx.update(items).set({ pendingDeletionAt: new Date() }).where(eq(items.id, input.itemId))
-		const recipientName = await resolveListRecipientName(dbx, list)
-		await dispatchOrphanClaimEmails({
-			dbx,
-			itemId: item.id,
-			itemTitle: item.title,
-			itemImageUrl: item.imageUrl,
-			list,
-			recipientName,
-		})
-		notifyListEvent({ kind: 'item', listId: item.listId, itemId: input.itemId, shape: 'removed' })
-		itemsPendingDeletionTotal.inc()
-		return { kind: 'ok' }
-	}
-
-	await dbx.delete(items).where(eq(items.id, input.itemId))
-	// Post-commit storage cleanup. Best-effort; orphans are collected by
-	// the future storage-gc sweeper (TODO(storage-gc)).
-	await cleanupImageUrls([item.imageUrl])
+	// stay live so gifters can act on the orphan via the alert UI. The
+	// bulk and group deletes share this through lib/item-removal.
+	const removed = await dbx.transaction(tx => holdOrDeleteItems(tx, [input.itemId]))
+	// Post-commit: the orphan emails for a held item, storage cleanup for
+	// a deleted one. Best-effort; orphaned objects are collected by the
+	// future storage-gc sweeper (TODO(storage-gc)).
+	await afterItemsRemoved(dbx, removed)
 	notifyListEvent({ kind: 'item', listId: item.listId, itemId: input.itemId, shape: 'removed' })
 	return { kind: 'ok' }
 }

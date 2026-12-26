@@ -16,12 +16,22 @@ import { eq, sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { Client, Pool } from 'pg'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { claimItemGiftImpl } from '@/api/_gifts-impl'
+import { deleteItemsImpl } from '@/api/_items-extra-impl'
 import type { SchemaDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { giftedItems, itemGroups, items } from '@/db/schema'
+import type * as Resend from '@/lib/resend'
+
+// A delete that holds a claimed item tells its gifters by email. Nothing
+// here may send one, whatever the environment has configured.
+vi.mock('@/lib/resend', async importOriginal => ({
+	...(await importOriginal<typeof Resend>()),
+	isEmailConfigured: vi.fn(() => Promise.resolve(false)),
+	sendOrphanClaimEmail: vi.fn(() => Promise.resolve(null)),
+}))
 
 const ADMIN_URL = process.env.TEST_PG_URL
 const ROUNDS = 15
@@ -127,6 +137,30 @@ describe.skipIf(!ADMIN_URL)('claimItemGiftImpl under real concurrency', () => {
 
 			expect(results.filter(r => r.kind === 'ok')).toHaveLength(1)
 			expect(await claimedQuantity([a.id, b.id])).toBe(1)
+		}
+	})
+
+	// The owner deletes an item at the moment a gifter claims it. Either the
+	// delete wins and the claim is refused, or the claim wins and the item is
+	// held with it. A claim that was accepted is never deleted with the item.
+	it('never loses an accepted claim to a delete landing at the same moment', async () => {
+		for (let round = 0; round < ROUNDS; round++) {
+			const owner = await makeUser(raceDb)
+			const gifter = await makeUser(raceDb)
+			const list = await makeList(raceDb, { ownerId: owner.id })
+			const item = await makeItem(raceDb, { listId: list.id, quantity: 1 })
+
+			const [claim, removal] = await Promise.all([
+				claimItemGiftImpl({ gifterId: gifter.id, input: { itemId: item.id, quantity: 1, totalCost: undefined }, dbx: raceDb }),
+				deleteItemsImpl({ userId: owner.id, input: { itemIds: [item.id] }, dbx: raceDb }),
+			])
+
+			expect(removal).toEqual({ kind: 'ok', deleted: 1 })
+			const accepted = claim.kind === 'ok' ? 1 : 0
+			const rows = await raceDb.select({ pendingDeletionAt: items.pendingDeletionAt }).from(items).where(eq(items.id, item.id))
+			expect(rows.filter(r => r.pendingDeletionAt !== null)).toHaveLength(accepted)
+			expect(rows.filter(r => r.pendingDeletionAt === null)).toHaveLength(0)
+			expect(await claimedQuantity([item.id])).toBe(accepted)
 		}
 	})
 })

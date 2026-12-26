@@ -15,6 +15,7 @@ import type { GiftedItem } from '@/db/schema/gifts'
 import type { Item } from '@/db/schema/items'
 import { carryCategoriesToList, loadEffectiveCategoryIds, resolveCategoryForList } from '@/lib/category-carry'
 import { buildGifterUnits, type GifterUnit, type GifterUserMeta } from '@/lib/gifter-units'
+import { afterItemsRemoved, holdOrDeleteItems } from '@/lib/item-removal'
 import { visibleItemsWhere } from '@/lib/item-visibility'
 import { notifyListEvent } from '@/lib/list-event-bus'
 import { isCrossTypeMoveDestructive, SPOILER_PROTECTED_TYPES } from '@/lib/list-type-moves'
@@ -22,7 +23,6 @@ import { itemsArchivedTotal, revealsTriggeredTotal } from '@/lib/observability/m
 import { canEditListAsAnyone, canViewList, canViewListAsAnyone, getViewerAccessLevelForList } from '@/lib/permissions'
 import { filterItemsForRestricted } from '@/lib/restricted-filter'
 import { type RevealedPurchases, revealListPurchases, type TidiedGroups, tidyGroupsAfterArchive } from '@/lib/reveal'
-import { cleanupImageUrls } from '@/lib/storage/cleanup'
 import { getVendorFromUrl } from '@/lib/urls'
 
 // Re-exported for callers that already import from this module (mirrors
@@ -556,18 +556,19 @@ export async function archiveListPurchasesImpl(args: {
 	return { kind: 'ok', updated: result.revealed.itemIds.length, addonsArchived: result.revealed.addonIds.length }
 }
 
-export async function deleteItemsImpl(args: { userId: string; input: z.infer<typeof DeleteItemsInputSchema> }): Promise<DeleteItemsResult> {
-	const { userId, input: data } = args
-	const loaded = await loadAndAuthorizeItems(userId, data.itemIds)
+export async function deleteItemsImpl(args: {
+	userId: string
+	input: z.infer<typeof DeleteItemsInputSchema>
+	dbx?: SchemaDatabase
+}): Promise<DeleteItemsResult> {
+	const { userId, input: data, dbx = db } = args
+	const loaded = await loadAndAuthorizeItems(userId, data.itemIds, dbx)
 	if (!loaded.ok) return { kind: 'error', reason: loaded.reason }
 
-	const rows = await db.query.items.findMany({
-		where: inArray(items.id, [...data.itemIds]),
-		columns: { imageUrl: true },
-	})
-
-	await db.delete(items).where(inArray(items.id, [...data.itemIds]))
-	await cleanupImageUrls(rows.map(r => r.imageUrl))
+	// Claimed items are held, not deleted (see lib/item-removal). The
+	// answer counts every item asked for, so it is the same either way.
+	const removed = await dbx.transaction(tx => holdOrDeleteItems(tx, data.itemIds))
+	await afterItemsRemoved(dbx, removed)
 	for (const row of loaded.rows) {
 		notifyListEvent({ kind: 'item', listId: row.listId, itemId: row.id, shape: 'removed' })
 	}
@@ -713,10 +714,11 @@ export async function setGroupsPriorityImpl(args: {
 export async function deleteGroupsImpl(args: {
 	userId: string
 	input: z.infer<typeof DeleteGroupsInputSchema>
+	dbx?: SchemaDatabase
 }): Promise<DeleteGroupsResult> {
-	const { userId, input: data } = args
+	const { userId, input: data, dbx = db } = args
 
-	const groupRows = await db.query.itemGroups.findMany({
+	const groupRows = await dbx.query.itemGroups.findMany({
 		where: inArray(itemGroups.id, data.groupIds),
 		columns: { id: true, listId: true },
 	})
@@ -724,26 +726,32 @@ export async function deleteGroupsImpl(args: {
 	const listIds = new Set(groupRows.map(r => r.listId))
 	if (listIds.size > 1) return { kind: 'error', reason: 'mixed-lists' }
 
-	const list = await db.query.lists.findFirst({
+	const list = await dbx.query.lists.findFirst({
 		where: eq(lists.id, groupRows[0].listId),
 		columns: { id: true, ownerId: true, subjectDependentId: true, isPrivate: true, isActive: true },
 	})
 	if (!list) return { kind: 'error', reason: 'not-found' }
-	const perm = await canEditListAsAnyone(userId, list)
+	const perm = await canEditListAsAnyone(userId, list, dbx)
 	if (!perm.ok) return { kind: 'error', reason: 'not-authorized' }
 
-	const itemRows = await db.query.items.findMany({
-		where: inArray(items.groupId, data.groupIds),
-		columns: { id: true, imageUrl: true },
+	// Only the members the person deleting can see. One they deleted
+	// earlier that had a claim is still a row (pending-deletion); it is
+	// left for its gifters and not counted, and the group's delete clears
+	// its `groupId`.
+	const itemRows = await dbx.query.items.findMany({
+		where: and(inArray(items.groupId, data.groupIds), visibleItemsWhere('editable')),
+		columns: { id: true },
 	})
 	const itemIds = itemRows.map(r => r.id)
 
-	await db.transaction(async tx => {
-		if (itemIds.length > 0) await tx.delete(items).where(inArray(items.id, itemIds))
+	// Claimed members are held, not deleted (see lib/item-removal).
+	const removed = await dbx.transaction(async tx => {
+		const result = await holdOrDeleteItems(tx, itemIds)
 		await tx.delete(itemGroups).where(inArray(itemGroups.id, data.groupIds))
+		return result
 	})
 
-	await cleanupImageUrls(itemRows.map(r => r.imageUrl))
+	await afterItemsRemoved(dbx, removed)
 	notifyListEvent({ kind: 'item', listId: groupRows[0].listId, itemId: -1 })
 	return { kind: 'ok', deletedGroups: data.groupIds.length, deletedItems: itemIds.length }
 }
