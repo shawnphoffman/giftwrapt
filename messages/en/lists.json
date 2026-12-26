@@ -504,8 +504,8 @@
 			}
 		}
 	],
-	"lists_organize_delete_description": "This permanently removes the selected rows and any associated claims or comments.",
-	"lists_organize_delete_description_with_groups": "This permanently removes the selected rows and any associated claims or comments. Items inside deleted groups are also removed.",
+	"lists_organize_delete_description": "This removes the selected rows from your list for good.",
+	"lists_organize_delete_description_with_groups": "This removes the selected rows from your list for good. Items inside deleted groups are removed too.",
 	"lists_organize_archived_badge": "Archived",
 	"lists_todos_error_list_not_found": "This list no longer exists.",
 	"lists_todos_error_not_a_todo_list": "This isn't a to-do list.",

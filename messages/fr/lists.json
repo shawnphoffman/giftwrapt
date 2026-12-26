@@ -504,8 +504,8 @@
 			}
 		}
 	],
-	"lists_organize_delete_description": "Les lignes sélectionnées, ainsi que les réservations et commentaires associés, seront définitivement supprimés.",
-	"lists_organize_delete_description_with_groups": "Les lignes sélectionnées, ainsi que les réservations et commentaires associés, seront définitivement supprimés. Les articles des groupes supprimés le seront également.",
+	"lists_organize_delete_description": "Les lignes sélectionnées seront définitivement retirées de votre liste.",
+	"lists_organize_delete_description_with_groups": "Les lignes sélectionnées seront définitivement retirées de votre liste. Les articles des groupes supprimés le seront aussi.",
 	"lists_organize_archived_badge": "Archivé",
 	"lists_todos_error_list_not_found": "Cette liste n’existe plus.",
 	"lists_todos_error_not_a_todo_list": "Cette liste n’est pas une liste de tâches.",

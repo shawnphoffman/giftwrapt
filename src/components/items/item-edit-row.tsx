@@ -69,6 +69,7 @@ import { useListCategories } from './list-categories-context'
 import { PriceQuantityBadge } from './price-quantity-badge'
 import { PriorityQuickPicker } from './priority-quick-picker'
 import { QuantityRemainingBadge } from './quantity-remaining-badge'
+import { ReceivedGiftDeleteNote } from './received-gift-delete-note'
 
 type Props = {
 	item: Item
@@ -405,9 +406,10 @@ export const ItemEditRow = memo(function ItemEditRow({
 						<AlertDialogTitle>{m.items_delete_confirm_title({ title: item.title })}</AlertDialogTitle>
 						<AlertDialogDescription>{m.items_delete_confirm_description()}</AlertDialogDescription>
 					</AlertDialogHeader>
+					<ReceivedGiftDeleteNote />
 					<AlertDialogFooter>
 						<AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-						<AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+						<AlertDialogAction variant="destructive" onClick={handleDelete}>
 							{m.action_delete()}
 						</AlertDialogAction>
 					</AlertDialogFooter>

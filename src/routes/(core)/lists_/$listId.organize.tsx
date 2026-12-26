@@ -11,6 +11,7 @@ import { RemoteImage } from '@/components/common/remote-image'
 import { BulkMoveItemsDialog } from '@/components/items/bulk-move-dialog'
 import { GroupBadge } from '@/components/items/group-badge'
 import { ItemListSkeleton } from '@/components/items/item-list-skeleton'
+import { ReceivedGiftDeleteNote } from '@/components/items/received-gift-delete-note'
 import { ReorderPanel } from '@/components/items/reorder-panel'
 import {
 	AlertDialog,
@@ -404,9 +405,10 @@ function BulkActionsTab({ list, items }: { list: ListForEditing; items: Array<It
 							{selectedGroups.size > 0 ? m.lists_organize_delete_description_with_groups() : m.lists_organize_delete_description()}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					<ReceivedGiftDeleteNote />
 					<AlertDialogFooter>
 						<AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-						<AlertDialogAction onClick={runDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+						<AlertDialogAction variant="destructive" onClick={runDelete}>
 							{m.action_delete()}
 						</AlertDialogAction>
 					</AlertDialogFooter>

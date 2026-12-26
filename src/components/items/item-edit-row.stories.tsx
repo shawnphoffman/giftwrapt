@@ -61,6 +61,25 @@ export const MenuOpens: Story = {
 	tags: ['!autodocs'],
 }
 
+export const DeleteConfirmation: Story = {
+	args: {
+		item: makeItem({ title: 'Nike Air Max 90' }),
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement)
+		const menuTrigger = canvas.getAllByRole('button').find(b => b.getAttribute('aria-haspopup') === 'menu')
+		await userEvent.click(menuTrigger!)
+		const body = within(document.body)
+		await userEvent.click(await body.findByRole('menuitem', { name: /delete/i }))
+		// The note is there for every item, so an owner tidying up after an
+		// occasion is told to leave received gifts alone before they confirm.
+		const dialog = within(await body.findByRole('alertdialog'))
+		await expect(dialog.getByText(/received as a gift\?/i)).toBeInTheDocument()
+		await expect(dialog.getByText(/no need to delete gifts you've received/i)).toBeInTheDocument()
+	},
+	tags: ['!autodocs'],
+}
+
 export const MenuClosesOnEscape: Story = {
 	args: {
 		item: makeItem({ title: 'Closable menu' }),
