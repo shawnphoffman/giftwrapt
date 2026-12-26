@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.1](https://github.com/shawnphoffman/giftwrapt/compare/v1.20.0...v1.20.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **purchases:** show the sprout avatar for dependents ([5a6325e](https://github.com/shawnphoffman/giftwrapt/commit/5a6325e8b065b0c8531fc528910061ce3d638de9))
+
 ## [1.20.0](https://github.com/shawnphoffman/giftwrapt/compare/v1.19.0...v1.20.0) (2026-12-26)
 
 
