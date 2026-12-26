@@ -10,6 +10,8 @@ import type { SummaryItem } from '@/api/purchases'
 
 export type PersonGroup = {
 	key: string
+	// Picks the avatar: a dependent gets the Sprout fallback, not initials.
+	kind: 'user' | 'dependent'
 	name: string
 	email: string
 	image: string | null
@@ -33,6 +35,7 @@ export function groupByPerson(items: Array<SummaryItem>): Array<PersonGroup> {
 		if (!group) {
 			group = {
 				key,
+				kind: item.subjectDependentId ? 'dependent' : 'user',
 				name: item.ownerName || item.ownerEmail,
 				email: item.ownerEmail,
 				image: item.ownerImage,

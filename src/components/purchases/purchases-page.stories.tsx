@@ -195,6 +195,24 @@ const coGifterItems: Array<SummaryItem> = [
 	}),
 ]
 
+// A dependent's list is owned by the guardian's user row; the recipient is
+// the dependent, who has no initials and gets the Sprout avatar.
+const dependentItems: Array<SummaryItem> = [
+	item({
+		giftId: 81,
+		title: 'Squeaky hedgehog',
+		cost: 14,
+		totalCostRaw: '14.00',
+		listName: 'Pet Wishes',
+		createdAt: daysAgo(6),
+		recipientKind: 'dependent',
+		subjectDependentId: 'dep-scoop',
+		ownerId: 'user-jamie',
+		ownerName: 'Scoop & BlueBell',
+		ownerEmail: '',
+	}),
+]
+
 const allItems = [...jamieItems, ...samItems, ...morganItems, ...rileyItems, ...coGifterItems]
 
 const meta = {
@@ -211,6 +229,10 @@ type Story = StoryObj<typeof meta>
 
 export const MultiplePeople: Story = {
 	args: { items: allItems, partner: null },
+}
+
+export const WithDependent: Story = {
+	args: { items: [...jamieItems, ...dependentItems], partner: null },
 }
 
 export const SinglePerson: Story = {

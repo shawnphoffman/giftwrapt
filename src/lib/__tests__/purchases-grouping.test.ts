@@ -126,6 +126,17 @@ describe('groupByPerson', () => {
 		])
 	})
 
+	it('marks each row as a user or a dependent so the page can pick the avatar', () => {
+		const groups = groupByPerson([
+			item({ ownerId: 'alice', ownerName: 'Alice', ownerEmail: 'alice@x', cost: 40 }),
+			item({ ownerId: 'alice', recipientKind: 'dependent', subjectDependentId: 'dep-1', ownerName: 'Mochi', ownerEmail: '', cost: 15 }),
+		])
+		expect(groups.map(g => ({ name: g.name, kind: g.kind }))).toEqual([
+			{ name: 'Alice', kind: 'user' },
+			{ name: 'Mochi', kind: 'dependent' },
+		])
+	})
+
 	it('uses email as display name when name is null', () => {
 		const groups = groupByPerson([item({ ownerId: 'alice', ownerName: null, ownerEmail: 'alice@example.com', cost: 10 })])
 		expect(groups[0].name).toBe('alice@example.com')

@@ -20,6 +20,7 @@ import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 
 import type { SummaryItem } from '@/api/purchases'
 import { DateRangeFilter } from '@/components/common/date-range-filter'
+import DependentAvatar from '@/components/common/dependent-avatar'
 import { MarkdownNotes } from '@/components/common/markdown-notes'
 import { PageHeading } from '@/components/common/page-heading'
 import UserAvatar from '@/components/common/user-avatar'
@@ -275,7 +276,7 @@ export function PurchasesPageContent({ items, partner }: Props) {
 												<TableRow className="cursor-pointer" data-state={isOpen ? 'open' : 'closed'} onClick={() => toggleOpen(g.key)}>
 													<TableCell className="pl-3 py-2">
 														<div className="flex items-center gap-3 min-w-0">
-															<UserAvatar name={g.name} image={g.image} size="medium" />
+															<RecipientAvatar group={g} size="medium" />
 															<div className="flex flex-col min-w-0">
 																<div className="flex items-center gap-2 min-w-0">
 																	<span className="font-medium truncate">{g.name}</span>
@@ -630,12 +631,19 @@ function MetricsGroup({
 	)
 }
 
+// A dependent has no initials to fall back on; it gets the Sprout avatar
+// everywhere, the same as on its lists.
+function RecipientAvatar({ group, size }: { group: PersonGroup; size: 'small' | 'medium' }) {
+	if (group.kind === 'dependent') return <DependentAvatar name={group.name} image={group.image} size={size} />
+	return <UserAvatar name={group.name} image={group.image} size={size} />
+}
+
 function PersonCell({ group }: { group: PersonGroup | null }) {
 	if (!group) return <span className="text-sm text-muted-foreground">-</span>
 	return (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
 			<div className="flex items-center gap-2 min-w-0">
-				<UserAvatar name={group.name} image={group.image} size="small" />
+				<RecipientAvatar group={group} size="small" />
 				<span className="truncate text-sm font-medium">{group.name}</span>
 			</div>
 			<MoneyChip amount={group.totalSpent} variant="total" />
