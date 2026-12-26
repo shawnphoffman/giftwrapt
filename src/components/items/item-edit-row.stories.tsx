@@ -74,8 +74,8 @@ export const DeleteConfirmation: Story = {
 		// The note is there for every item, so an owner tidying up after an
 		// occasion is told to leave received gifts alone before they confirm.
 		const dialog = within(await body.findByRole('alertdialog'))
-		await expect(dialog.getByText(/received as a gift\?/i)).toBeInTheDocument()
-		await expect(dialog.getByText(/no need to delete gifts you've received/i)).toBeInTheDocument()
+		await expect(dialog.getByText(/don't delete gifts you've received/i)).toBeInTheDocument()
+		await expect(dialog.getByText(/may already be claimed/i)).toBeInTheDocument()
 	},
 	tags: ['!autodocs'],
 }

@@ -10,7 +10,7 @@ import { m } from '@/paraglide/messages.js'
  */
 export function ReceivedGiftDeleteNote() {
 	return (
-		<Alert>
+		<Alert variant="warning">
 			<Gift />
 			<AlertTitle>{m.items_delete_received_note_title()}</AlertTitle>
 			<AlertDescription>{m.items_delete_received_note_body()}</AlertDescription>
